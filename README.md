@@ -20,10 +20,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/dashboard_demo.jpg" alt="Cerberus Live Telemetry & Security Observability Dashboard" width="95%"/>
+  <img src="assets/demo.gif" alt="Cerberus Live Telemetry & Security Observability Demo" width="95%"/>
 </p>
 <p align="center">
-  <em>Real-Time IoT Telemetry Stream (TimescaleDB + Grafana) alongside Active Linux Kernel Defense (nftables)</em>
+  <em>Real-Time IoT Telemetry Stream (TimescaleDB + Grafana) alongside Active Linux Kernel Defense (nftables) in Action</em>
 </p>
 
 </div>
