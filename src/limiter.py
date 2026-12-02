@@ -1,31 +1,63 @@
-import asyncio
 import time
-from typing import Dict, Tuple
+from redis.asyncio import Redis
+from redis.commands.core import AsyncScript
+
+TOKEN_BUCKET_LUA = """
+local key = KEYS[1]
+local capacity = tonumber(ARGV[1])
+local refill_rate = tonumber(ARGV[2])
+local now = tonumber(ARGV[3])
+local requested = tonumber(ARGV[4])
+
+local bucket = redis.call("HMGET", key, "tokens", "last_refill")
+local tokens = tonumber(bucket[1])
+local last_refill = tonumber(bucket[2])
+
+if not tokens or not last_refill then
+    tokens = capacity
+    last_refill = now
+end
+
+local elapsed = math.max(0, now - last_refill)
+tokens = math.min(capacity, tokens + (elapsed * refill_rate))
+
+local allowed = 0
+if tokens >= requested then
+    tokens = tokens - requested
+    allowed = 1
+end
+
+redis.call("HSET", key, "tokens", tokens, "last_refill", now)
+local ttl_ms = math.ceil((capacity / refill_rate) * 2000)
+redis.call("PEXPIRE", key, ttl_ms)
+
+return allowed
+"""
 
 
-class TokenBucketLimiter:
+class RedisTokenBucketLimiter:
+    """Distributed atomic Token-Bucket rate limiter backed by Redis Lua execution."""
 
-    def __init__(self, capacity: float = 5.0, refill_rate: float = 2.0) -> None:
-        self.capacity = float(capacity)
-        self.refill_rate = float(refill_rate)
-        self._buckets: Dict[str, Tuple[float, float]] = {}
-        self._lock = asyncio.Lock()
+    def __init__(
+        self,
+        redis_client: Redis,
+        capacity: float = 10.0,
+        refill_rate: float = 5.0,
+    ) -> None:
+        self.redis: Redis = redis_client
+        self.capacity: float = float(capacity)
+        self.refill_rate: float = float(refill_rate)
+        self._script: AsyncScript = self.redis.register_script(TOKEN_BUCKET_LUA)
 
     async def acquire(self, tenant_id: str, tokens: float = 1.0) -> bool:
-        async with self._lock:
-            now = time.monotonic()
-
-            if tenant_id not in self._buckets:
-                self._buckets[tenant_id] = (self.capacity, now)
-
-            current_tokens, last_refill = self._buckets[tenant_id]
-
-            elapsed = now - last_refill
-            current_tokens = min(self.capacity, current_tokens + (elapsed * self.refill_rate))
-
-            if current_tokens >= tokens:
-                self._buckets[tenant_id] = (current_tokens - tokens, now)
-                return True
-
-            self._buckets[tenant_id] = (current_tokens, now)
-            return False
+        """
+        Atomically checks and consumes tokens for a given tenant in Redis.
+        Returns True if allowed, False if the tenant exceeded their quota.
+        """
+        key = f"cerberus:ratelimit:{tenant_id}"
+        now = time.time()
+        allowed = await self._script(
+            keys=[key],
+            args=[self.capacity, self.refill_rate, now, tokens],
+        )
+        return int(allowed) == 1
