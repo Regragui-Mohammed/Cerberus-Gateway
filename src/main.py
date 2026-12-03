@@ -4,22 +4,26 @@ import os
 import signal
 import socket
 import ssl
-from typing import Optional, Tuple
 
 from pydantic import ValidationError
+from redis.asyncio import Redis
 
-from src.database import Database
 from src.dlq import DeadLetterQueue
 from src.firewall import ActiveDefenseFirewall
-from src.limiter import TokenBucketLimiter
+from src.limiter import RedisTokenBucketLimiter
 from src.models import TelemetryPayload
-from src.repository import TelemetryRepository
+from src.stream_buffer import RedisStreamBuffer, StreamBackpressureError
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 logger = logging.getLogger("cerberus.gateway")
+
+DEFAULT_REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
+DEFAULT_STREAM_KEY = os.getenv("STREAM_KEY", "cerberus:telemetry:stream")
+DEFAULT_STREAM_MAXLEN = int(os.getenv("STREAM_MAXLEN", "100000"))
+DEFAULT_DLQ_PATH = os.getenv("DLQ_PATH", "logs/dlq.jsonl")
 
 
 def build_mtls_context() -> ssl.SSLContext:
@@ -43,71 +47,26 @@ def extract_tenant_id(writer: asyncio.StreamWriter) -> str:
     return str(subject.get("commonName", "unknown_tenant"))
 
 
-async def db_consumer_worker(
-    queue: asyncio.Queue[Tuple[str, str, str]],
-    repo: TelemetryRepository,
+async def handle_client(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    stream_buffer: RedisStreamBuffer,
+    limiter: RedisTokenBucketLimiter,
     dlq: DeadLetterQueue,
     firewall: ActiveDefenseFirewall,
 ) -> None:
     """
-    Background worker consuming raw telemetry from the backpressure queue,
-    validating with Pydantic V2, persisting to TimescaleDB, and reporting
-    schema violations to the Active Defense Firewall.
+    Handles an incoming mTLS client connection:
+    1. Enforces distributed atomic rate limiting (Redis Lua).
+    2. Validates JSON strictly via Pydantic V2 at the edge before buffering.
+    3. Pushes validated events into the bounded Redis Stream (XADD).
     """
-    while True:
-        client_ip, tenant_id, raw_payload = await queue.get()
-        try:
-            payload = TelemetryPayload.model_validate_json(raw_payload)
-            await repo.insert_telemetry(tenant_id, payload)
-            logger.info(
-                "Persisted telemetry | Tenant: %s | Device: %s | Temp: %.2f",
-                tenant_id,
-                payload.device_id,
-                payload.temperature,
-            )
-        except ValidationError as err:
-            logger.warning(
-                "Invalid payload from %s (%s) -> Routing to DLQ",
-                tenant_id,
-                client_ip,
-            )
-            await dlq.record_failure(
-                tenant_id=tenant_id,
-                raw_payload=raw_payload,
-                error_type=type(err).__name__,
-                error_details=str(err),
-            )
-            await repo.insert_security_event(
-                tenant_id=tenant_id,
-                client_ip=client_ip,
-                event_type="SCHEMA_VIOLATION_DLQ",
-                reason=str(err).splitlines()[0],
-                raw_payload=raw_payload[:256],
-            )
-            await firewall.record_violation(
-                client_ip,
-                reason=f"Malformed telemetry JSON from {tenant_id}",
-            )
-        except Exception as exc:
-            logger.exception("Unexpected worker error: %s", exc)
-        finally:
-            queue.task_done()
-
-
-async def handle_client(
-    reader: asyncio.StreamReader,
-    writer: asyncio.StreamWriter,
-    queue: asyncio.Queue[Tuple[str, str, str]],
-    limiter: TokenBucketLimiter,
-    firewall: ActiveDefenseFirewall,
-    repo: Optional[TelemetryRepository] = None,
-) -> None:
-    """Handles an incoming mTLS client connection with rate limiting and backpressure."""
     peername = writer.get_extra_info("peername")
     client_ip: str = str(peername[0]) if peername else "0.0.0.0"
     tenant_id = extract_tenant_id(writer)
 
     try:
+        # 1. Distributed per-tenant Token-Bucket rate limit
         if not await limiter.acquire(tenant_id):
             logger.warning("Rate limit exceeded | Tenant: %s | IP: %s", tenant_id, client_ip)
             await firewall.record_violation(
@@ -118,6 +77,7 @@ async def handle_client(
             await writer.drain()
             return
 
+        # 2. Bounded network read (Slowloris protection)
         data = await asyncio.wait_for(reader.read(4096), timeout=5.0)
         if not data:
             return
@@ -130,11 +90,35 @@ async def handle_client(
             await writer.drain()
             return
 
+        # 3. Strict Pydantic V2 validation BEFORE buffering to Redis Streams
         try:
-            queue.put_nowait((client_ip, tenant_id, raw_payload))
-            writer.write(b"ACK: Telemetry accepted\n")
-        except asyncio.QueueFull:
-            logger.error("Backpressure queue full! Dropping packet from %s", tenant_id)
+            payload = TelemetryPayload.model_validate_json(raw_payload)
+        except ValidationError as err:
+            logger.warning(
+                "Invalid payload from %s (%s) -> Routing to DLQ",
+                tenant_id,
+                client_ip,
+            )
+            await dlq.record_failure(
+                tenant_id=tenant_id,
+                raw_payload=raw_payload,
+                error_type=type(err).__name__,
+                error_details=str(err),
+            )
+            await firewall.record_violation(
+                client_ip,
+                reason=f"Malformed telemetry JSON from {tenant_id}",
+            )
+            writer.write(b"ERR: Schema validation failed\n")
+            await writer.drain()
+            return
+
+        # 4. Push validated telemetry reading into Redis Stream
+        try:
+            msg_id = await stream_buffer.publish_validated(tenant_id, client_ip, payload)
+            writer.write(f"ACK: Buffered ({msg_id})\n".encode("utf-8"))
+        except StreamBackpressureError:
+            logger.error("Redis ingestion buffer saturated! Dropping packet from %s", tenant_id)
             writer.write(b"ERR: Gateway overloaded (Backpressure)\n")
 
         await writer.drain()
@@ -147,10 +131,14 @@ async def handle_client(
 
 
 async def main() -> None:
-    # 1. Initialize Sprint 3, 4 & 5 subsystems
-    telemetry_queue: asyncio.Queue[Tuple[str, str, str]] = asyncio.Queue(maxsize=1000)
-    limiter = TokenBucketLimiter(capacity=10.0, refill_rate=5.0)
-    dlq = DeadLetterQueue("logs/dlq.jsonl")
+    redis_client = Redis.from_url(DEFAULT_REDIS_URL, decode_responses=True)
+    limiter = RedisTokenBucketLimiter(redis_client=redis_client, capacity=10.0, refill_rate=5.0)
+    stream_buffer = RedisStreamBuffer(
+        redis_client=redis_client,
+        stream_key=DEFAULT_STREAM_KEY,
+        max_len=DEFAULT_STREAM_MAXLEN,
+    )
+    dlq = DeadLetterQueue(DEFAULT_DLQ_PATH)
     firewall = ActiveDefenseFirewall(
         max_strikes=3,
         strike_window=60.0,
@@ -158,18 +146,14 @@ async def main() -> None:
         protected_ips=set(),
     )
 
-    db = Database()
-    await db.connect()
-    repo = TelemetryRepository(db)
-
-    # 2. Launch background DB & Validation consumer worker
-    worker_task = asyncio.create_task(
-        db_consumer_worker(telemetry_queue, repo, dlq, firewall)
-    )
-
-    # 3. Start mTLS Server (Systemd Socket Activation or Standalone)
     ssl_ctx = build_mtls_context()
-    client_callback = lambda r, w: handle_client(r, w, telemetry_queue, limiter, firewall, repo)
+
+    def client_callback(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> asyncio.Task[None]:
+        return asyncio.create_task(
+            handle_client(reader, writer, stream_buffer, limiter, dlq, firewall)
+        )
 
     if os.environ.get("LISTEN_FDS"):
         sock = socket.fromfd(3, socket.AF_INET, socket.SOCK_STREAM)
@@ -181,7 +165,6 @@ async def main() -> None:
         )
         logger.info("Cerberus Gateway listening on 0.0.0.0:8443 (Standalone mTLS)")
 
-    # 4. Graceful Shutdown handling
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -191,9 +174,7 @@ async def main() -> None:
         await stop_event.wait()
 
     logger.info("Shutting down Cerberus Gateway gracefully...")
-    await telemetry_queue.join()
-    worker_task.cancel()
-    await db.disconnect()
+    await redis_client.aclose()
     logger.info("Shutdown complete.")
 
 

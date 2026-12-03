@@ -1,0 +1,29 @@
+[Unit]
+Description=Cerberus Redis-to-TimescaleDB Async Ingestion Worker
+After=network.target
+
+[Service]
+Type=simple
+StandardOutput=journal
+StandardError=journal
+WorkingDirectory=/opt/cerberus-gateway
+EnvironmentFile=-/etc/cerberus/worker.env
+ExecStart=/opt/cerberus-gateway/venv/bin/python -m src.worker
+
+# Strict Sandboxing (Zero kernel/firewall capabilities needed)
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+MemoryMax=512M
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

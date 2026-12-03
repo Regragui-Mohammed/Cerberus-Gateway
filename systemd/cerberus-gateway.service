@@ -1,0 +1,34 @@
+[Unit]
+Description=Cerberus Secure mTLS IoT Gateway
+Requires=cerberus.socket
+After=network.target
+
+[Service]
+Type=simple
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+WorkingDirectory=/opt/cerberus-gateway
+EnvironmentFile=-/etc/cerberus/gateway.env
+LogsDirectory=cerberus
+Environment=DLQ_PATH=/var/log/cerberus/dlq.jsonl
+ExecStart=/opt/cerberus-gateway/venv/bin/python -m src.main
+
+# Sandboxing & Least-Privilege Hardening
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+MemoryMax=256M
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

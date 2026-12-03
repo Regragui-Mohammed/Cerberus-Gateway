@@ -1,9 +1,11 @@
 [Unit]
-Description=Cerberus IoT Gateway Socket
+Description=Cerberus IoT Telemetry Gateway Socket
 
 [Socket]
-ListenStream=8443
-Accept=yes
+ListenStream=0.0.0.0:8443
+Accept=no
+Backlog=2048
+NoDelay=true
 
 [Install]
 WantedBy=sockets.target
