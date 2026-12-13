@@ -1,0 +1,6 @@
+version: 2
+sources: 
+  - name: cerberus_raw
+    schema: public
+    tables: 
+      - name: telemetry

@@ -1,0 +1,39 @@
+versio-n: 2
+models: 
+  - name: stg_telemetry
+    columns:
+      - name: timestamp
+        data_tests:
+          - not_null
+
+      - name: tenant_id
+        data_tests:
+          - not_null
+
+      - name: device_id
+        data_tests:
+          - not_null
+
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values: 
+              values: ['OK', 'WARNING', 'CRITICAL']
+  - name: mart_sensor_hourly_features
+    columns:
+      - name: tenant_id
+        data_tests:
+          - not_null
+
+      - name: device_id
+        data_tests:
+          - not_null
+
+      - name: bucket_hour
+        data_tests:
+          - not_null
+      
+      - name: reading_count
+        data_tests:
+          - not_null
+

@@ -1,0 +1,13 @@
+name: 'dbt_cerberus'
+version: '1.0.0'
+profile: 'cerberus_profile'
+model-paths: ["models"]
+clean-targets:
+  - "target"
+  - "dbt_packages"
+models:
+  dbt_cerberus:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: incremental

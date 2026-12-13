@@ -3,3 +3,7 @@ logs/
 *.pyc
 .pytest_cache/
 config/certs/
+# dbt artifacts
+dbt_cerberus/target/
+dbt_cerberus/dbt_packages/
+dbt_cerberus/logs/
