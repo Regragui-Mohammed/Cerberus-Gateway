@@ -52,6 +52,7 @@ class TelemetryRepository:
         VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $8, $9::jsonb)
         ON CONFLICT (tenant_id, device_id, timestamp, stream_msg_id) DO NOTHING;
         """
+        effective_metadata = payload.metadata if metadata is None else metadata
         async with self.db.acquire() as conn:
             await conn.execute(
                 query,
@@ -63,7 +64,7 @@ class TelemetryRepository:
                 payload.status,
                 ipaddress.ip_address(client_ip),
                 stream_msg_id,
-                json.dumps(metadata or {}),
+                json.dumps(effective_metadata),
             )
             logger.debug("Persisted telemetry for device %s", payload.device_id)
 
@@ -252,6 +253,7 @@ class TelemetryRepository:
                 PARTITION BY tenant_id, device_id
                 ORDER BY timestamp ASC
                 RANGE BETWEEN INTERVAL '15 minutes' PRECEDING AND CURRENT ROW
+                EXCLUDE CURRENT ROW
             )
         )
         SELECT

@@ -1,4 +1,3 @@
-import time
 from redis.asyncio import Redis
 from redis.commands.core import AsyncScript
 
@@ -6,20 +5,24 @@ TOKEN_BUCKET_LUA = """
 local key = KEYS[1]
 local capacity = tonumber(ARGV[1])
 local refill_rate = tonumber(ARGV[2])
-local now = tonumber(ARGV[3])
-local requested = tonumber(ARGV[4])
+local requested = tonumber(ARGV[3])
+
+local now_raw = redis.call("TIME")
+local now = tonumber(now_raw[1]) + (tonumber(now_raw[2]) / 1000000.0)
 
 local bucket = redis.call("HMGET", key, "tokens", "last_refill")
 local tokens = tonumber(bucket[1])
 local last_refill = tonumber(bucket[2])
+local is_new = false
 
 if not tokens or not last_refill then
     tokens = capacity
     last_refill = now
+    is_new = true
+else
+    local elapsed = math.max(0, now - last_refill)
+    tokens = math.min(capacity, tokens + (elapsed * refill_rate))
 end
-
-local elapsed = math.max(0, now - last_refill)
-tokens = math.min(capacity, tokens + (elapsed * refill_rate))
 
 local allowed = 0
 if tokens >= requested then
@@ -27,9 +30,11 @@ if tokens >= requested then
     allowed = 1
 end
 
-redis.call("HSET", key, "tokens", tokens, "last_refill", now)
-local ttl_ms = math.ceil((capacity / refill_rate) * 2000)
-redis.call("PEXPIRE", key, ttl_ms)
+if allowed == 1 or is_new then
+    redis.call("HSET", key, "tokens", tokens, "last_refill", now)
+    local ttl_ms = math.ceil((capacity / refill_rate) * 2000)
+    redis.call("PEXPIRE", key, ttl_ms)
+end
 
 return allowed
 """
@@ -55,9 +60,8 @@ class RedisTokenBucketLimiter:
         Returns True if allowed, False if the tenant exceeded their quota.
         """
         key = f"cerberus:ratelimit:{tenant_id}"
-        now = time.time()
         allowed = await self._script(
             keys=[key],
-            args=[self.capacity, self.refill_rate, now, tokens],
+            args=[self.capacity, self.refill_rate, tokens],
         )
         return int(allowed) == 1

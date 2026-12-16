@@ -4,6 +4,7 @@ Description=Cerberus IoT Telemetry Gateway Socket
 [Socket]
 ListenStream=0.0.0.0:8443
 Accept=no
+Service=cerberus-gateway.service
 Backlog=2048
 NoDelay=true
 

@@ -11,5 +11,5 @@ warn_unused_ignores = true
 warn_return_any = true
 
 [[tool.mypy.overrides]]
-module = ["asyncpg", "asyncpg.*"]
+module = ["asyncpg", "asyncpg.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true

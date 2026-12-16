@@ -8,6 +8,8 @@ StandardOutput=journal
 StandardError=journal
 WorkingDirectory=/opt/cerberus-gateway
 EnvironmentFile=-/etc/cerberus/worker.env
+LogsDirectory=cerberus
+Environment=WORKER_DLQ_PATH=/var/log/cerberus/worker_dlq.jsonl
 ExecStart=/opt/cerberus-gateway/venv/bin/python -m src.worker
 
 # Strict Sandboxing (Zero kernel/firewall capabilities needed)

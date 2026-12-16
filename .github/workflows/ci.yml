@@ -1,0 +1,84 @@
+name: Cerberus CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Unit/Integration Tests & dbt Quality
+    runs-on: ubuntu-latest
+
+    services:
+      timescaledb:
+        image: timescale/timescaledb:latest-pg16
+        env:
+          POSTGRES_USER: cerberus_user
+          POSTGRES_PASSWORD: cerberus_password
+          POSTGRES_DB: cerberus_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cerberus_user -d cerberus_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://cerberus_user:cerberus_password@127.0.0.1:5432/cerberus_db
+      REDIS_URL: redis://127.0.0.1:6379
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: cerberus_user
+      POSTGRES_PASSWORD: cerberus_password
+      POSTGRES_DB: cerberus_db
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Initialize TimescaleDB schema
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          PGPASSWORD="$POSTGRES_PASSWORD" psql \
+            -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+            -v ON_ERROR_STOP=1 -f config/init.sql
+
+      - name: Validate Docker Compose manifest
+        run: docker compose config -q
+
+      - name: Run strict static typing (mypy)
+        run: mypy --strict src/ tests/ scripts/
+
+      - name: Run unit & live integration tests (pytest)
+        run: pytest -v
+
+      - name: Run dbt models and data quality tests
+        working-directory: dbt_cerberus
+        run: |
+          dbt run --profiles-dir .
+          dbt test --profiles-dir .
+

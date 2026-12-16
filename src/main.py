@@ -7,6 +7,7 @@ import ssl
 
 from pydantic import ValidationError
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from src.dlq import DeadLetterQueue
 from src.firewall import ActiveDefenseFirewall
@@ -66,8 +67,16 @@ async def handle_client(
     tenant_id = extract_tenant_id(writer)
 
     try:
-        # 1. Distributed per-tenant Token-Bucket rate limit
-        if not await limiter.acquire(tenant_id):
+        # 1. Distributed per-tenant Token-Bucket rate limit (fail-closed on Redis OOM/outage)
+        try:
+            allowed = await limiter.acquire(tenant_id)
+        except RedisError as exc:
+            logger.error("Redis rate-limiter unavailable/saturated (fail-closed): %s", exc)
+            writer.write(b"ERR: Gateway overloaded (Backpressure)\n")
+            await writer.drain()
+            return
+
+        if not allowed:
             logger.warning("Rate limit exceeded | Tenant: %s | IP: %s", tenant_id, client_ip)
             await firewall.record_violation(
                 client_ip,
@@ -148,20 +157,18 @@ async def main() -> None:
 
     ssl_ctx = build_mtls_context()
 
-    def client_callback(
+    async def client_connected_cb(
         reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-    ) -> asyncio.Task[None]:
-        return asyncio.create_task(
-            handle_client(reader, writer, stream_buffer, limiter, dlq, firewall)
-        )
+    ) -> None:
+        await handle_client(reader, writer, stream_buffer, limiter, dlq, firewall)
 
     if os.environ.get("LISTEN_FDS"):
         sock = socket.fromfd(3, socket.AF_INET, socket.SOCK_STREAM)
-        server = await asyncio.start_server(client_callback, sock=sock, ssl=ssl_ctx)
+        server = await asyncio.start_server(client_connected_cb, sock=sock, ssl=ssl_ctx)
         logger.info("Cerberus Gateway started via Systemd Socket Activation (FD 3)")
     else:
         server = await asyncio.start_server(
-            client_callback, host="0.0.0.0", port=8443, ssl=ssl_ctx
+            client_connected_cb, host="0.0.0.0", port=8443, ssl=ssl_ctx
         )
         logger.info("Cerberus Gateway listening on 0.0.0.0:8443 (Standalone mTLS)")
 

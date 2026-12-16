@@ -1,4 +1,4 @@
-versio-n: 2
+version: 2
 models: 
   - name: stg_telemetry
     columns:
@@ -34,6 +34,14 @@ models:
           - not_null
       
       - name: reading_count
+        data_tests:
+          - not_null
+
+      - name: temp_mean
+        data_tests:
+          - not_null
+
+      - name: pressure_mean
         data_tests:
           - not_null
 

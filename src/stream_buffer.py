@@ -32,8 +32,7 @@ class RedisStreamBuffer:
         Appends a Pydantic-validated telemetry event to the Redis Stream.
         Uses approximate trimming (~ MAXLEN) for O(1) Radix-tree node eviction.
         """
-        raw_metadata = getattr(payload, "metadata", None)
-        serialized_metadata = json.dumps(raw_metadata if isinstance(raw_metadata, dict) else {})
+        serialized_metadata = json.dumps(payload.metadata)
 
         fields: Dict[Any, Any] = {
             "tenant_id": tenant_id,

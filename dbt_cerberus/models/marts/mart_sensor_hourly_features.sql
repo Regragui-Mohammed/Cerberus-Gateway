@@ -15,6 +15,9 @@ SELECT  tenant_id,
 	COUNT(*) FILTER (WHERE status != 'OK') AS non_ok_count
 FROM {{ ref('stg_telemetry') }}
 {% if is_incremental() %}
- WHERE timestamp >= (SELECT MAX(bucket_hour) - INTERVAL '2 hours' FROM {{ this }})
+ WHERE timestamp >= (
+     SELECT COALESCE(MAX(bucket_hour) - INTERVAL '2 hours', '1970-01-01'::timestamptz)
+     FROM {{ this }}
+ )
 {% endif %}
 GROUP BY 1, 2, 3

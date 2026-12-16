@@ -1,4 +1,4 @@
 [core]
     remote = local_storage
 ['remote "local_storage"']
-    url = /tmp/cerberus_dvc_remote
+    url = /var/tmp/cerberus_dvc_remote

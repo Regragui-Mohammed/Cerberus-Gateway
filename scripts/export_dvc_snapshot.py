@@ -3,7 +3,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 from typing import Any, Dict, List
 
 import asyncpg
@@ -72,9 +74,12 @@ async def main() -> None:
     today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     write_partitioned_parquet(rows, today_utc)
 
-    # Bloc 4: Track the snapshots directory with DVC
-    subprocess.run(["dvc", "add", str(SNAPSHOTS_ROOT)], check=True)
-    print("[DVC] Updated data/snapshots.dvc successfully.")
+    # Bloc 4: Track the snapshots directory with DVC and push to remote storage
+    Path("/var/tmp/cerberus_dvc_remote").mkdir(parents=True, exist_ok=True)
+    dvc_bin = shutil.which("dvc") or str(Path(sys.executable).parent / "dvc")
+    subprocess.run([dvc_bin, "add", str(SNAPSHOTS_ROOT)], check=True)
+    subprocess.run([dvc_bin, "push"], check=True)
+    print("[DVC] Updated data/snapshots.dvc and pushed to /var/tmp/cerberus_dvc_remote successfully.")
 
 
 if __name__ == "__main__":

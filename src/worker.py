@@ -1,7 +1,9 @@
 import asyncio
 from datetime import datetime
+import ipaddress
 import json
 import logging
+import math
 import os
 import signal
 import socket
@@ -11,6 +13,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError, ResponseError
 
 from src.database import Database, db
+from src.dlq import DeadLetterQueue
 from src.repository import TelemetryBatchRecord, TelemetryRepository
 
 logging.basicConfig(
@@ -26,36 +29,65 @@ DEFAULT_CONSUMER_NAME = os.getenv("CONSUMER_NAME", f"worker-{socket.gethostname(
 DEFAULT_BATCH_SIZE = int(os.getenv("BATCH_SIZE", "500"))
 DEFAULT_BLOCK_MS = int(os.getenv("BLOCK_MS", "1000"))
 DEFAULT_CLAIM_IDLE_MS = int(os.getenv("CLAIM_IDLE_MS", "30000"))
+DEFAULT_WORKER_DLQ_PATH = os.getenv("WORKER_DLQ_PATH", "logs/worker_dlq.jsonl")
+VALID_STATUSES = frozenset({"OK", "WARNING", "CRITICAL"})
 
 
 def parse_stream_entries(
     entries: Sequence[Tuple[str, Mapping[str, str]]],
-) -> Tuple[List[str], List[TelemetryBatchRecord]]:
-    """Converts raw Redis Stream field maps into immutable TelemetryBatchRecord DTOs."""
-    msg_ids: List[str] = []
+) -> Tuple[List[str], List[TelemetryBatchRecord], List[Tuple[str, Dict[str, str], str]]]:
+    """
+    Converts raw Redis Stream field maps into immutable TelemetryBatchRecord DTOs.
+    Validates DB schema constraints (IP, status enum, numeric bounds) per entry and
+    isolates malformed entries ("poison pills") instead of aborting the whole batch.
+    """
+    valid_msg_ids: List[str] = []
     records: List[TelemetryBatchRecord] = []
+    poison_entries: List[Tuple[str, Dict[str, str], str]] = []
 
     for msg_id, fields in entries:
-        raw_meta = fields.get("metadata", "{}")
-        parsed_meta = json.loads(raw_meta)
-        metadata: Dict[str, Any] = parsed_meta if isinstance(parsed_meta, dict) else {}
+        try:
+            raw_meta = fields.get("metadata", "{}")
+            parsed_meta = json.loads(raw_meta)
+            metadata: Dict[str, Any] = parsed_meta if isinstance(parsed_meta, dict) else {}
 
-        msg_ids.append(msg_id)
-        records.append(
-            TelemetryBatchRecord(
+            tenant_id = fields["tenant_id"].strip()
+            device_id = fields["device_id"].strip()
+            if not tenant_id or len(tenant_id) > 64:
+                raise ValueError(f"Invalid tenant_id length: {tenant_id!r}")
+            if not device_id or len(device_id) > 64:
+                raise ValueError(f"Invalid device_id length: {device_id!r}")
+
+            temperature = float(fields["temperature"])
+            pressure = float(fields["pressure"])
+            if not math.isfinite(temperature) or not (-50.0 <= temperature <= 150.0):
+                raise ValueError(f"Temperature out of bounds [-50, 150]: {temperature}")
+            if not math.isfinite(pressure) or not (300.0 <= pressure <= 1100.0):
+                raise ValueError(f"Pressure out of bounds [300, 1100]: {pressure}")
+
+            status = fields["status"]
+            if status not in VALID_STATUSES:
+                raise ValueError(f"Invalid status value: {status!r}")
+
+            normalized_ip = str(ipaddress.ip_address(fields["client_ip"]))
+
+            record = TelemetryBatchRecord(
                 timestamp=datetime.fromisoformat(fields["timestamp"]),
-                tenant_id=fields["tenant_id"],
-                device_id=fields["device_id"],
-                temperature=float(fields["temperature"]),
-                pressure=float(fields["pressure"]),
-                status=fields["status"],
-                client_ip=fields["client_ip"],
+                tenant_id=tenant_id,
+                device_id=device_id,
+                temperature=temperature,
+                pressure=pressure,
+                status=status,
+                client_ip=normalized_ip,
                 stream_msg_id=msg_id,
                 metadata=metadata,
             )
-        )
+            valid_msg_ids.append(msg_id)
+            records.append(record)
+        except (KeyError, ValueError, TypeError) as exc:
+            poison_entries.append((msg_id, dict(fields), f"{type(exc).__name__}: {exc}"))
 
-    return msg_ids, records
+    return valid_msg_ids, records, poison_entries
 
 
 class TelemetryWorker:
@@ -71,6 +103,7 @@ class TelemetryWorker:
         batch_size: int = DEFAULT_BATCH_SIZE,
         block_ms: int = DEFAULT_BLOCK_MS,
         claim_idle_ms: int = DEFAULT_CLAIM_IDLE_MS,
+        dlq: Optional[DeadLetterQueue] = None,
     ) -> None:
         self.redis: Redis = redis_client
         self.repo: TelemetryRepository = repository
@@ -80,6 +113,7 @@ class TelemetryWorker:
         self.batch_size: int = batch_size
         self.block_ms: int = block_ms
         self.claim_idle_ms: int = claim_idle_ms
+        self.dlq: DeadLetterQueue = dlq or DeadLetterQueue(DEFAULT_WORKER_DLQ_PATH)
 
     async def ensure_consumer_group(self) -> None:
         """Creates the Redis Consumer Group and underlying stream if they do not exist."""
@@ -103,8 +137,9 @@ class TelemetryWorker:
         """
         Executes one recovery + ingestion batch cycle:
         1. Reclaims stalled PEL entries via XAUTOCLAIM.
-        2. Reads new entries via XREADGROUP.
-        3. Persists idempotently via binary COPY, then acknowledges via XACK.
+        2. Reads new entries via XREADGROUP (without blocking if reclaimed entries exist).
+        3. Isolates malformed entries into worker DLQ and persists valid records via binary COPY.
+        4. Acknowledges all handled entries via XACK.
         """
         reclaim_res: Any = await self.redis.xautoclaim(
             name=self.stream_key,
@@ -118,34 +153,50 @@ class TelemetryWorker:
             list(reclaim_res[1]) if reclaim_res and len(reclaim_res) > 1 else []
         )
 
-        read_res: Any = await self.redis.xreadgroup(
-            groupname=self.group_name,
-            consumername=self.consumer_name,
-            streams={self.stream_key: ">"},
-            count=self.batch_size,
-            block=self.block_ms,
-        )
-        new_entries: List[Tuple[str, Dict[str, str]]] = (
-            list(read_res[0][1]) if read_res else []
-        )
+        new_entries: List[Tuple[str, Dict[str, str]]] = []
+        remaining = self.batch_size - len(reclaimed)
+        if remaining > 0:
+            read_res: Any = await self.redis.xreadgroup(
+                groupname=self.group_name,
+                consumername=self.consumer_name,
+                streams={self.stream_key: ">"},
+                count=remaining,
+                block=None if reclaimed else self.block_ms,
+            )
+            new_entries = list(read_res[0][1]) if read_res else []
 
         batch_entries = reclaimed + new_entries
         if not batch_entries:
             return 0
 
-        msg_ids, records = parse_stream_entries(batch_entries)
+        valid_msg_ids, records, poison_entries = parse_stream_entries(batch_entries)
 
-        inserted = await self.repo.copy_batch_idempotent(records)
-        await self.redis.xack(self.stream_key, self.group_name, *msg_ids)
+        for p_msg_id, p_fields, p_err in poison_entries:
+            logger.error("Poison stream entry %s routed to worker DLQ: %s", p_msg_id, p_err)
+            await self.dlq.record_failure(
+                tenant_id=p_fields.get("tenant_id", "unknown_tenant"),
+                raw_payload=json.dumps(p_fields),
+                error_type="MalformedStreamEntry",
+                error_details=p_err,
+            )
+
+        inserted = 0
+        if records:
+            inserted = await self.repo.copy_batch_idempotent(records)
+
+        ack_ids = valid_msg_ids + [p[0] for p in poison_entries]
+        if ack_ids:
+            await self.redis.xack(self.stream_key, self.group_name, *ack_ids)
 
         logger.info(
-            "Flushed %d/%d records to TimescaleDB (reclaimed=%d, new=%d)",
+            "Flushed %d/%d records to TimescaleDB (reclaimed=%d, new=%d, poison_dlq=%d)",
             inserted,
-            len(msg_ids),
+            len(valid_msg_ids),
             len(reclaimed),
             len(new_entries),
+            len(poison_entries),
         )
-        return len(msg_ids)
+        return len(valid_msg_ids)
 
 
 async def run_worker(database: Optional[Database] = None) -> None:

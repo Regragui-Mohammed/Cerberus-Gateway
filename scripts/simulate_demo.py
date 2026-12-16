@@ -22,6 +22,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterable
 
 
 def get_ssl_context() -> ssl.SSLContext:
@@ -57,7 +58,7 @@ def run_normal_simulation(count: int = 0, delay: float = 0.8) -> None:
     mode_str = "CONTINUOUS STREAM (Press Ctrl+C to stop)" if is_infinite else f"{count} packets"
     print(f"🚀 Starting legitimate IoT telemetry stream [{mode_str}, interval={delay}s]...\n")
 
-    counter = itertools.count(1) if is_infinite else range(1, count + 1)
+    counter: Iterable[int] = itertools.count(1) if is_infinite else range(1, count + 1)
 
     try:
         for i in counter:
@@ -72,6 +73,10 @@ def run_normal_simulation(count: int = 0, delay: float = 0.8) -> None:
                 "temperature": temp,
                 "pressure": pressure,
                 "status": status,
+                "metadata": {
+                    "firmware": "v2.4.1",
+                    "zone": f"zone-{(i % 3) + 1}",
+                },
             }
 
             try:

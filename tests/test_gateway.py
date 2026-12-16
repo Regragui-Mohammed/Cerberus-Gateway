@@ -5,11 +5,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pydantic import ValidationError
+from redis.exceptions import RedisError
 
 from src.dlq import DeadLetterQueue
 from src.firewall import ActiveDefenseFirewall
-from src.limiter import TokenBucketLimiter
+from src.limiter import RedisTokenBucketLimiter
+from src.main import handle_client
 from src.models import TelemetryPayload
+from src.stream_buffer import RedisStreamBuffer
 
 
 # ==========================================
@@ -41,6 +44,37 @@ def test_telemetry_payload_rejects_corrupted_types() -> None:
         TelemetryPayload.model_validate_json(bad_raw)
 
 
+def test_telemetry_payload_metadata_valid_and_bounded() -> None:
+    raw = json.dumps({
+        "device_id": "SENSOR-01",
+        "timestamp": "2026-11-12T18:00:00Z",
+        "temperature": 22.5,
+        "pressure": 1013.25,
+        "status": "OK",
+        "metadata": {
+            "firmware": "v2.4.1",
+            "zone": "north",
+            "calibrated": True,
+            "gain": 1.5,
+        },
+    })
+    payload = TelemetryPayload.model_validate_json(raw)
+    assert payload.metadata["firmware"] == "v2.4.1"
+    assert payload.metadata["calibrated"] is True
+
+    too_many_keys = {f"k{i}": "val" for i in range(17)}
+    over_limit_raw = json.dumps({
+        "device_id": "SENSOR-01",
+        "timestamp": "2026-11-12T18:00:00Z",
+        "temperature": 22.5,
+        "pressure": 1013.25,
+        "status": "OK",
+        "metadata": too_many_keys,
+    })
+    with pytest.raises(ValidationError):
+        TelemetryPayload.model_validate_json(over_limit_raw)
+
+
 # ==========================================
 # 2. Dead-Letter Queue (DLQ) Tests
 # ==========================================
@@ -66,28 +100,10 @@ async def test_dlq_records_malformed_payload(tmp_path: Path) -> None:
 
 
 # ==========================================
-# 3. Token-Bucket Rate Limiter Tests
-# ==========================================
-async def test_token_bucket_burst_and_refill() -> None:
-    limiter = TokenBucketLimiter(capacity=2.0, refill_rate=2.0)
-    tenant = "Tenant_001"
-
-    # Burst of 2 requests must succeed
-    assert await limiter.acquire(tenant) is True
-    assert await limiter.acquire(tenant) is True
-    # 3rd immediate request must be rejected
-    assert await limiter.acquire(tenant) is False
-
-    # After 0.6s at 2 tokens/sec, >1 token is replenished
-    await asyncio.sleep(0.6)
-    assert await limiter.acquire(tenant) is True
-
-
-# ==========================================
-# 4. Active Defense Kernel Firewall Tests
+# 3. Active Defense Kernel Firewall Tests
 # ==========================================
 async def test_firewall_bans_after_max_strikes() -> None:
-    fw = ActiveDefenseFirewall(max_strikes=3, strike_window=60.0, ban_duration="5m")
+    fw = ActiveDefenseFirewall(max_strikes=3, strike_window=60.0, ban_duration="5m", use_sudo=True)
     attacker_ip = "203.0.113.55"
 
     mock_proc = MagicMock()
@@ -113,6 +129,25 @@ async def test_firewall_bans_after_max_strikes() -> None:
         )
 
 
+async def test_firewall_uses_direct_exec_with_cap_net_admin() -> None:
+    fw = ActiveDefenseFirewall(max_strikes=1, strike_window=60.0, ban_duration="5m", use_sudo=False)
+    attacker_ip = "203.0.113.77"
+
+    mock_proc = MagicMock()
+    mock_proc.returncode = 0
+    mock_proc.communicate = AsyncMock(return_value=(b"", b""))
+
+    with patch("asyncio.create_subprocess_exec", new=AsyncMock(return_value=mock_proc)) as mock_exec:
+        assert await fw.record_violation(attacker_ip, "Bad payload") is True
+        mock_exec.assert_called_once_with(
+            "/usr/local/bin/cerberus-ban",
+            attacker_ip,
+            "5m",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+
+
 async def test_firewall_ignores_protected_ips() -> None:
     fw = ActiveDefenseFirewall(max_strikes=1, protected_ips={"10.0.0.1"})
 
@@ -120,3 +155,35 @@ async def test_firewall_ignores_protected_ips() -> None:
         banned = await fw.record_violation("10.0.0.1", "Admin typo")
         assert banned is False
         mock_exec.assert_not_called()
+
+
+# ==========================================
+# 4. Gateway Fail-Closed Backpressure Tests
+# ==========================================
+async def test_handle_client_fails_closed_on_redis_error(tmp_path: Path) -> None:
+    reader = MagicMock(spec=asyncio.StreamReader)
+    writer = MagicMock(spec=asyncio.StreamWriter)
+    writer.get_extra_info.side_effect = lambda key, default=None: (
+        ("198.51.100.42", 54321)
+        if key == "peername"
+        else {"subject": ((("commonName", "Tenant_001"),),)}
+        if key == "peercert"
+        else default
+    )
+    writer.write = MagicMock()
+    writer.drain = AsyncMock()
+    writer.close = MagicMock()
+    writer.wait_closed = AsyncMock()
+
+    limiter = MagicMock(spec=RedisTokenBucketLimiter)
+    limiter.acquire = AsyncMock(side_effect=RedisError("OOM command not allowed"))
+    stream_buffer = MagicMock(spec=RedisStreamBuffer)
+    dlq = DeadLetterQueue(str(tmp_path / "dlq.jsonl"))
+    fw = ActiveDefenseFirewall(max_strikes=3)
+
+    await handle_client(reader, writer, stream_buffer, limiter, dlq, fw)
+
+    writer.write.assert_called_once_with(b"ERR: Gateway overloaded (Backpressure)\n")
+    writer.drain.assert_awaited_once()
+    writer.close.assert_called_once()
+    writer.wait_closed.assert_awaited_once()

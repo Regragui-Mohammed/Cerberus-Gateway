@@ -1,11 +1,30 @@
 import asyncio
 import ipaddress
 import logging
+import os
 import time
 from collections import deque
-from typing import Deque, Dict, Optional, Set
+from typing import Deque, Dict, List, Optional, Set
 
 logger = logging.getLogger(__name__)
+
+# Linux capability bit for CAP_NET_ADMIN (/usr/include/linux/capability.h)
+CAP_NET_ADMIN_BIT = 12
+
+
+def _has_cap_net_admin() -> bool:
+    """Returns True if running as root or holding effective CAP_NET_ADMIN."""
+    if os.geteuid() == 0:
+        return True
+    try:
+        with open("/proc/self/status", encoding="utf-8") as status_file:
+            for line in status_file:
+                if line.startswith("CapEff:"):
+                    cap_eff = int(line.split(":", 1)[1].strip(), 16)
+                    return bool(cap_eff & (1 << CAP_NET_ADMIN_BIT))
+    except (OSError, ValueError):
+        pass
+    return False
 
 
 class ActiveDefenseFirewall:
@@ -22,12 +41,16 @@ class ActiveDefenseFirewall:
         ban_duration: str = "10m",
         wrapper_path: str = "/usr/local/bin/cerberus-ban",
         protected_ips: Optional[Set[str]] = None,
+        use_sudo: Optional[bool] = None,
     ) -> None:
         self.max_strikes = max_strikes
         self.strike_window = strike_window
         self.ban_duration = ban_duration
         self.wrapper_path = wrapper_path
         self.protected_ips: Set[str] = protected_ips if protected_ips is not None else set()
+        # Under systemd with AmbientCapabilities=CAP_NET_ADMIN + NoNewPrivileges=yes,
+        # invoke the wrapper directly without sudo (setuid is blocked by NoNewPrivileges).
+        self.use_sudo: bool = (not _has_cap_net_admin()) if use_sudo is None else use_sudo
 
         # Tracks timestamps of recent violations per IP: {ip: deque([t1, t2, ...])}
         self._strikes: Dict[str, Deque[float]] = {}
@@ -113,13 +136,15 @@ class ActiveDefenseFirewall:
             ban_seconds = self._parse_duration_seconds(self.ban_duration)
             self._active_bans[clean_ip] = now + ban_seconds
 
+        cmd: List[str] = (
+            ["sudo", "-n", self.wrapper_path, clean_ip, self.ban_duration]
+            if self.use_sudo
+            else [self.wrapper_path, clean_ip, self.ban_duration]
+        )
+
         try:
             proc = await asyncio.create_subprocess_exec(
-                "sudo",
-                "-n",
-                self.wrapper_path,
-                clean_ip,
-                self.ban_duration,
+                *cmd,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
