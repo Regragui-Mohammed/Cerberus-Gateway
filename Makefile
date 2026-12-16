@@ -3,7 +3,7 @@ PYTEST ?= $(shell if [ -f venv/bin/pytest ]; then echo venv/bin/pytest; else ech
 MYPY ?= $(shell if [ -f venv/bin/mypy ]; then echo venv/bin/mypy; else echo mypy; fi)
 DBT ?= $(shell if [ -f $(CURDIR)/venv/bin/dbt ]; then echo $(CURDIR)/venv/bin/dbt; else echo dbt; fi)
 
-.PHONY: install test typecheck check firewall certs up down run worker demo attack dbt-run dbt-test snapshot gdpr-purge clean
+.PHONY: install test typecheck check firewall certs up down run worker dashboard demo attack dbt-run dbt-test snapshot gdpr-purge clean
 
 install:
 	pip install -r requirements.txt
@@ -33,6 +33,9 @@ run:
 
 worker:
 	$(PYTHON) -m src.worker
+
+dashboard:
+	$(PYTHON) -m uvicorn src.dashboard_api:app --host 127.0.0.1 --port 8080
 
 demo:
 	$(PYTHON) scripts/simulate_demo.py

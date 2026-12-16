@@ -8,3 +8,4 @@ dbt_cerberus/target/
 dbt_cerberus/dbt_packages/
 dbt_cerberus/logs/
 dbt_cerberus/.user.yml
+Video_scene/

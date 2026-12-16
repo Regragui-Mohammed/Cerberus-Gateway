@@ -16,18 +16,19 @@
 </p>
 
 <p>
-  <img src="https://github.com/Regragui-Mohammed/cerberus-gateway/actions/workflows/ci.yml/badge.svg" alt="Cerberus CI"/>
-  <img src="https://img.shields.io/badge/tests-15%20passing-brightgreen?style=flat-square" alt="tests"/>
+  <img src="https://github.com/Regragui-Mohammed/Cerberus-Gateway/actions/workflows/ci.yml/badge.svg" alt="Cerberus CI"/>
+  <img src="https://img.shields.io/badge/tests-20%20passing-brightgreen?style=flat-square" alt="tests"/>
   <img src="https://img.shields.io/badge/dbt_tests-11%20passing-brightgreen?style=flat-square" alt="dbt tests"/>
   <img src="https://img.shields.io/badge/typing-strict_mypy-blue?style=flat-square" alt="mypy"/>
+  <img src="https://img.shields.io/badge/FastAPI-Cyber_SOC_UI-009688?style=flat-square" alt="FastAPI Cyber-SOC"/>
   <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="license"/>
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Cerberus Live Telemetry & Security Observability Demo" width="95%"/>
+  <img src="assets/demo.gif" alt="Cerberus Gateway Phase 1 & Phase 2 Live Cyber-SOC & Lakehouse Walkthrough" width="95%"/>
 </p>
 <p align="center">
-  <em>Real-Time IoT Telemetry Stream (TimescaleDB + Grafana) alongside Active Linux Kernel Defense (nftables) in Action</em>
+  <em>Live FastAPI Cyber-SOC Control Plane: 60 FPS mTLS Stream, TimescaleDB SQL Window Anomalies, Edge DLQ XSS Isolation, Redis 7 &amp; Zstd Parquet Lakehouse, dbt/DVC Sync &amp; GDPR Art. 17 Erasure — <a href="assets/cerberus_linkedin_demo.mp4">Watch Full 1080p HD Demo (58s)</a></em>
 </p>
 
 </div>
@@ -100,9 +101,10 @@ In large-scale **IoT and Industry 4.0** deployments, enterprises manage thousand
 │                                        │                                     │
 │                                        ▼                                     │
 │   TimescaleDB Hypertable (1-day chunks, B-Tree, Partial Covering, GIN, >7d Zstd)
-│     ├── Live Observability ──► Grafana Dashboard (http://127.0.0.1:3000)     │
-│     ├── Analytical SQL     ──► LAG/LEAD Thermal Spikes & Rolling Z-Score     │
-│     └── dbt Core           ──► stg_telemetry ──► mart_sensor_hourly_features │
+│     ├── Grafana Dashboard    ──► Time-series metrics (http://127.0.0.1:3000)     │
+│     ├── FastAPI Cyber-SOC    ──► Live WebSocket UI, DLQ, Anomalies (http://127.0.0.1:8080)
+│     ├── Analytical SQL       ──► LAG/LEAD Thermal Spikes & Rolling Z-Score     │
+│     └── dbt Core             ──► stg_telemetry ──► mart_sensor_hourly_features │
 │                                        │                                     │
 │                                        ▼                                     │
 │   Hive-Partitioned Zstd Parquet (data/snapshots/dt=.../tenant=....parquet)   │
@@ -169,6 +171,8 @@ Defined in [`config/init.sql`](config/init.sql) and [`src/repository.py`](src/re
 | `src/limiter.py` | `RedisTokenBucketLimiter` — atomic Redis Lua token bucket using server `TIME` |
 | `src/stream_buffer.py` | `RedisStreamBuffer` — bounded `XADD ~ MAXLEN` publisher with backpressure errors |
 | `src/worker.py` | `TelemetryWorker` — `XAUTOCLAIM` recovery, `XREADGROUP`, poison-pill DLQ isolation, batch `COPY` |
+| `src/dashboard_api.py` | FastAPI Cyber-SOC Control Plane, WebSocket live ticker, SQL anomaly serving & GDPR/DVC ops |
+| `src/static/index.html` | Dark Cyber-SOC & Lakehouse interactive frontend (canvas charts, DLQ forensics, Redis/dbt/Parquet) |
 | `src/repository.py` | `TelemetryRepository` — idempotent binary `COPY`, `LAG`/`LEAD` spike & `EXCLUDE CURRENT ROW` Z-score SQL |
 | `src/database.py` | `Database` — `asyncpg` connection pool lifecycle manager |
 | `src/models.py` | `TelemetryPayload` — Pydantic V2 strict schema + bounded `metadata` validator |
@@ -178,7 +182,7 @@ Defined in [`config/init.sql`](config/init.sql) and [`src/repository.py`](src/re
 | `dbt_cerberus/` | dbt staging view, incremental hourly mart, quality tests, and portable `profiles.yml` |
 | `scripts/export_dvc_snapshot.py` | PyArrow Hive-partitioned Zstd Parquet exporter + `dvc add` / `dvc push` |
 | `scripts/gdpr_purge_tenant.sh` | Full Article 17 purge across TimescaleDB, Redis, DLQs, Parquet, and DVC remote |
-| `systemd/` | `cerberus.socket`, `cerberus-gateway.service` (`CAP_NET_ADMIN`), `cerberus-worker.service` |
+| `systemd/` | `cerberus.socket`, `cerberus-gateway.service` (`CAP_NET_ADMIN`), `cerberus-worker.service`, `cerberus-dashboard.service` |
 | `docker-compose.yml` | TimescaleDB (pg16), Redis 7 (AOF + `noeviction`), and Grafana (provisioned dashboard) |
 
 ---
@@ -244,7 +248,10 @@ make run
 # Terminal 2: Redis-to-TimescaleDB Batch Worker
 make worker
 
-# Terminal 3: Live Telemetry Traffic or Attack Simulation
+# Terminal 3: FastAPI Cyber-SOC & Lakehouse Control Plane (http://127.0.0.1:8080 + /docs)
+make dashboard
+
+# Terminal 4: Live Telemetry Traffic or Attack Simulation
 make demo
 make attack
 ```
@@ -269,8 +276,9 @@ make gdpr-purge TENANT=Tenant_001
 sudo cp systemd/cerberus.socket /etc/systemd/system/
 sudo cp systemd/cerberus-gateway.service /etc/systemd/system/
 sudo cp systemd/cerberus-worker.service /etc/systemd/system/
+sudo cp systemd/cerberus-dashboard.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now cerberus.socket cerberus-worker.service
+sudo systemctl enable --now cerberus.socket cerberus-worker.service cerberus-dashboard.service
 ```
 
 ---
@@ -293,6 +301,7 @@ make dbt-test
 - `tests/test_gateway.py`: Strict Pydantic schema & `metadata` validation, DLQ persistence, `nftables` firewall strikes (`sudo` & `CAP_NET_ADMIN` direct execution), protected IP whitelisting, and fail-closed gateway backpressure on `RedisError`.
 - `tests/test_redis_limiter.py`: Atomic concurrent Lua token-bucket burst/refill and per-tenant isolation against live Redis 7.
 - `tests/test_stream_pipeline.py`: End-to-end Redis Stream buffering -> Worker batch binary `COPY` -> TimescaleDB persistence, `XAUTOCLAIM` crash recovery, poison-pill DLQ isolation, batch deduplication, `LAG`/`LEAD` thermal spike detection, and `EXCLUDE CURRENT ROW` rolling Z-score anomaly detection.
+- `tests/test_dashboard_api.py`: Cyber-SOC UI rendering, `/api/overview`, `/api/telemetry/recent`, `/api/actions/simulate-burst`, `/api/anomalies`, `/api/dlq`, `/api/lakehouse`, and live `/ws/live` WebSocket stream tests.
 
 ---
 
@@ -323,19 +332,23 @@ cerberus-gateway/
 │   └── simulate_demo.py        # Live mTLS traffic & attack simulator
 ├── src/
 │   ├── database.py             # asyncpg pool manager
+│   ├── dashboard_api.py        # FastAPI Cyber-SOC & Lakehouse Serving API
 │   ├── dlq.py                  # Async JSONL Dead-Letter Queue
 │   ├── firewall.py             # ActiveDefenseFirewall (CAP_NET_ADMIN + nftables)
 │   ├── limiter.py              # Atomic Redis Lua Token-Bucket Limiter
 │   ├── main.py                 # Zero-idle mTLS gateway entrypoint
 │   ├── models.py               # Pydantic V2 strict schema & metadata bounds
 │   ├── repository.py           # Idempotent binary COPY & SQL window analytics
+│   ├── static/                 # Cyber-SOC WebSocket UI (index.html)
 │   ├── stream_buffer.py        # Bounded Redis 7 Stream producer
 │   └── worker.py               # XREADGROUP + XAUTOCLAIM batch consumer
 ├── systemd/
 │   ├── cerberus.socket         # Socket activation listener (Accept=no)
 │   ├── cerberus-gateway.service# Sandboxed gateway unit (CAP_NET_ADMIN)
-│   └── cerberus-worker.service # Sandboxed worker unit (zero capabilities)
+│   ├── cerberus-worker.service # Sandboxed worker unit (zero capabilities)
+│   └── cerberus-dashboard.service # Sandboxed Cyber-SOC FastAPI unit (:8080)
 ├── tests/
+│   ├── test_dashboard_api.py
 │   ├── test_gateway.py
 │   ├── test_redis_limiter.py
 │   └── test_stream_pipeline.py

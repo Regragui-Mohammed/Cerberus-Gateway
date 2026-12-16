@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CERBERUS CYBER-SOC — Enterprise Telemetry &amp; Lakehouse Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="dark"] {
+      --bg-app: #10141c;
+      --bg-sidebar: #141923;
+      --bg-surface: #181e2a;
+      --bg-surface-hover: #1e2636;
+      --bg-subtle: #121722;
+      --border: #253043;
+      --border-strong: #334158;
+      --text-primary: #edf2f7;
+      --text-secondary: #9fb0c7;
+      --text-muted: #6e809a;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --chart-temp: #38bdf8;
+      --chart-temp-fill: rgba(56, 189, 248, 0.16);
+      --chart-press: #a78bfa;
+      --chart-grid: rgba(148, 163, 184, 0.12);
+      --ok: #10b981;
+      --ok-bg: rgba(16, 185, 129, 0.12);
+      --ok-border: rgba(16, 185, 129, 0.28);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.28);
+      --crit: #ef4444;
+      --crit-bg: rgba(239, 68, 68, 0.12);
+      --crit-border: rgba(239, 68, 68, 0.28);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.22);
+      --console-bg: #0c1018;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f3f6fa;
+      --bg-sidebar: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f8fafc;
+      --bg-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.09);
+      --chart-temp: #0284c7;
+      --chart-temp-fill: rgba(2, 132, 199, 0.12);
+      --chart-press: #7c3aed;
+      --chart-grid: rgba(15, 23, 42, 0.07);
+      --ok: #059669;
+      --ok-bg: rgba(5, 150, 105, 0.10);
+      --ok-border: rgba(5, 150, 105, 0.25);
+      --warn: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.10);
+      --warn-border: rgba(217, 119, 6, 0.25);
+      --crit: #dc2626;
+      --crit-bg: rgba(220, 38, 38, 0.10);
+      --crit-border: rgba(220, 38, 38, 0.25);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.06);
+      --console-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--text-secondary);
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 252px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .brand-name {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .brand-tag {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .nav-group-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 10px 8px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--sans);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      text-align: left;
+    }
+    .nav-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+    .nav-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(59, 130, 246, 0.24);
+      font-weight: 600;
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .nav-badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ext-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .ext-link:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    /* Main Content Area */
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar-left h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+    .topbar-left p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ws-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      font-weight: 500;
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+    }
+    .ws-pill.offline {
+      background: var(--crit-bg);
+      color: var(--crit);
+      border-color: var(--crit-border);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: breathe 2s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-danger {
+      background: var(--crit-bg);
+      border-color: var(--crit-border);
+      color: var(--crit);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: var(--crit);
+      border-color: var(--crit);
+      color: #ffffff;
+    }
+
+    /* Workspace Container */
+    .workspace {
+      padding: 22px 28px 40px;
+      max-width: 1460px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .view-pane { display: none; flex-direction: column; gap: 20px; }
+    .view-pane.active { display: flex; }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-subtitle {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    /* Architecture Pipeline Flow */
+    .pipeline-flow {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .pipe-step {
+      flex: 1;
+      min-width: 155px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pipe-step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .pipe-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    .pipe-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .pipe-metric {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+    .pipe-arrow {
+      display: flex;
+      align-items: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* Executive KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 16px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+    .kpi-foot {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    /* Controls & Inputs */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    /* Chart */
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .chart-box {
+      position: relative;
+      height: 340px;
+      width: 100%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    canvas#telemetryChart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 380px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      z-index: 1;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg-surface-hover); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .wrap-cell {
+      white-space: normal;
+      word-break: break-word;
+      max-width: 380px;
+      line-height: 1.4;
+    }
+    .payload-box {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: var(--text-secondary);
+      max-width: 380px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Status Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .pill-OK { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+    .pill-WARNING { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .pill-CRITICAL { background: var(--crit-bg); color: var(--crit); border-color: var(--crit-border); }
+    .pill-INFO { background: var(--accent-soft); color: var(--accent); border-color: rgba(59, 130, 246, 0.28); }
+
+    /* Split & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 110px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    /* Operations Cards */
+    .check-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    pre.console-out {
+      margin: 0;
+      padding: 11px 12px;
+      background: var(--console-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      max-height: 170px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent);
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      box-shadow: var(--shadow-md);
+      min-width: 240px;
+      max-width: 360px;
+    }
+    .toast.ok { border-left-color: var(--ok); }
+    .toast.err { border-left-color: var(--crit); }
+
+    @keyframes cardPulse {
+      0% { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+      100% { border-color: var(--border); box-shadow: var(--shadow-sm); }
+    }
+    .card.flash {
+      animation: cardPulse 0.7s ease-out;
+    }
+
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 960px) {
+      .app-shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 12px 16px;
+        gap: 10px;
+      }
+      .brand { border-bottom: none; margin-bottom: 0; padding: 0; }
+      .nav-group-label, .sidebar-footer { display: none; }
+      .nav-list { flex-direction: row; flex-wrap: wrap; }
+      .nav-btn { width: auto; }
+      .workspace { padding: 16px; }
+      .topbar { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Cerberus</div>
+            <div class="brand-tag">Telemetry &amp; Security SOC</div>
+          </div>
+        </div>
+
+        <div class="nav-group-label">Platform Views</div>
+        <nav class="nav-list" aria-label="Primary navigation">
+          <button class="nav-btn active" data-view="view-overview" type="button">
+            <span class="nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Overview &amp; Stream</span>
+            </span>
+          </button>
+          <button class="nav-btn" data-view="view-anomalies" type="button">
+            <span class="nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+              <span>SQL Anomalies</span>
+            </span>
+            <span id="navBadgeAnom" class="nav-badge">0</span>
+          </button>
+          <button class="nav-btn" data-view="view-dlq" type="button">
+            <span class="nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+              <span>Security &amp; DLQ</span>
+            </span>
+            <span id="navBadgeDlq" class="nav-badge">0</span>
+          </button>
+          <button class="nav-btn" data-view="view-lakehouse" type="button">
+            <span class="nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <span>Redis &amp; Lakehouse</span>
+            </span>
+            <span id="navBadgeLake" class="nav-badge">0</span>
+          </button>
+          <button class="nav-btn" data-view="view-ops" type="button">
+            <span class="nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>Operations &amp; GDPR</span>
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="nav-group-label" style="padding-bottom:4px;">External Tools</div>
+        <a class="ext-link" href="/docs" target="_blank" rel="noopener">
+          <span>OpenAPI Serving Docs</span>
+          <span>&nearr;</span>
+        </a>
+        <a class="ext-link" href="http://127.0.0.1:3000" target="_blank" rel="noopener">
+          <span>Grafana Metrics :3000</span>
+          <span>&nearr;</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="viewTitle">Overview &amp; Live Telemetry Stream</h1>
+          <p id="viewSubtitle">Real-time ingestion observability across mTLS Edge, Redis 7 Streams, TimescaleDB, and Lakehouse.</p>
+        </div>
+        <div class="topbar-right">
+          <span id="wsBadge" class="ws-pill offline">
+            <span class="dot"></span>
+            <span id="wsText">Connecting...</span>
+          </span>
+          <button id="quickSimBtn" class="btn btn-primary" type="button">Quick Simulate Spike</button>
+          <button id="themeToggleBtn" class="btn" type="button" aria-label="Toggle color theme">Light Mode</button>
+          <button id="refreshAllBtn" class="btn" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <!-- VIEW 1: OVERVIEW & LIVE STREAM -->
+        <section id="view-overview" class="view-pane active">
+          <!-- End-to-End Architecture Pipeline -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Architecture Pipeline Health</div>
+                <div class="card-subtitle">Decoupled Layer 1 Zero-Trust Edge &rarr; Layer 2 Event Storage &amp; Governance</div>
+              </div>
+              <span class="chip">End-to-End Live Telemetry</span>
+            </div>
+            <div class="pipeline-flow">
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>01 / Edge</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">mTLS + nftables</div>
+                <div class="pipe-metric" id="pipeEdge">Port 8443 &bull; Zero-Idle</div>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>02 / Limiter</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">Redis Lua Bucket</div>
+                <div class="pipe-metric" id="pipeLimiter">0 active buckets</div>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>03 / Buffer</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">Redis 7 Stream</div>
+                <div class="pipe-metric" id="pipeStream">XLEN: 0 / 100k</div>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>04 / Worker</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">XAUTOCLAIM + COPY</div>
+                <div class="pipe-metric" id="pipeWorker">PEL Lag: 0</div>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>05 / Storage</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">TimescaleDB PG16</div>
+                <div class="pipe-metric" id="pipeDb">0 events</div>
+              </div>
+              <div class="pipe-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+              <div class="pipe-step">
+                <div class="pipe-step-head"><span>06 / Lakehouse</span><span class="pipe-dot"></span></div>
+                <div class="pipe-name">dbt + DVC Parquet</div>
+                <div class="pipe-metric" id="pipeLakehouse">0 marts &bull; 0 files</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Executive KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Total Ingested Events</span><span class="chip">TimescaleDB</span></div>
+              <div class="kpi-value" id="kpiTotalEvents">0</div>
+              <div class="kpi-foot" id="kpiTenantsSub">0 verified tenants</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Sensor Fleet</span><span class="chip">Last 15m</span></div>
+              <div class="kpi-value" id="kpiSensors15m">0</div>
+              <div class="kpi-foot" id="kpiSensorsTotal">0 total registered</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Redis Stream Buffer</span><span class="chip">AOF</span></div>
+              <div class="kpi-value" id="kpiStreamLen">0</div>
+              <div class="kpi-foot" id="kpiRedisMem">PEL: 0 &bull; Mem: 0B</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Alerts &amp; DLQ Quarantine</span><span class="chip">Security</span></div>
+              <div class="kpi-value" id="kpiAlertsDlq">0</div>
+              <div class="kpi-foot" id="kpiDlqSplit">DB Alerts: 0 &bull; DLQ: 0E / 0W</div>
+            </div>
+          </div>
+
+          <!-- Dual-Axis Chart Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">
+                  Telemetry Time-Series Stream
+                  <span class="chip" id="chartScopeTag">All Tenants / All Devices</span>
+                </div>
+                <div class="chart-legend" style="margin-top:6px;">
+                  <span class="legend-item"><span class="swatch" style="background:var(--chart-temp)"></span>Temperature (&deg;C)</span>
+                  <span class="legend-item"><span class="swatch" style="background:var(--chart-press)"></span>Pressure (hPa)</span>
+                  <span class="legend-item"><span class="swatch" style="background:var(--crit)"></span>35&deg;C Alert Threshold</span>
+                </div>
+              </div>
+              <div class="controls">
+                <select id="chartWindowSelect" title="Chart Time Window">
+                  <option value="30000">Window: 30s</option>
+                  <option value="60000" selected>Window: 1m</option>
+                  <option value="180000">Window: 3m</option>
+                  <option value="300000">Window: 5m</option>
+                </select>
+                <select id="filterTenant"><option value="">All Tenants</option></select>
+                <select id="filterDevice"><option value="">All Devices</option></select>
+                <button id="applyFilterBtn" class="btn" type="button">Apply</button>
+                <button id="resetFilterBtn" class="btn" type="button">Reset</button>
+              </div>
+            </div>
+
+            <div class="chart-box">
+              <canvas id="telemetryChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Recent Telemetry Table -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Recent Validated Telemetry</div>
+                <div class="card-subtitle">Idempotently persisted via PostgreSQL binary COPY with JSONB metadata</div>
+              </div>
+              <span class="chip" id="recentCountChip">0 records</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Tenant</th>
+                    <th>Device</th>
+                    <th>Temp (&deg;C)</th>
+                    <th>Pressure (hPa)</th>
+                    <th>Status</th>
+                    <th>Client IP</th>
+                    <th>Metadata (JSONB)</th>
+                  </tr>
+                </thead>
+                <tbody id="telemetryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: SQL WINDOW ANOMALY ANALYTICS -->
+        <section id="view-anomalies" class="view-pane">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">
+                  SQL Window Query Parameters
+                  <span class="chip mono" id="anomLatencyChip">Ready</span>
+                </div>
+                <div class="card-subtitle">Executes native TimescaleDB window analytics directly via <code>TelemetryRepository</code></div>
+              </div>
+              <button id="runAnomaliesBtn" class="btn btn-primary" type="button">Run Window SQL</button>
+            </div>
+            <div class="controls">
+              <div class="field-group">
+                <label class="field-label" for="anomTenant">Tenant</label>
+                <select id="anomTenant"><option value="Tenant_001">Tenant_001</option></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="anomDevice">Sensor Device</label>
+                <select id="anomDevice"><option value="SENSOR-001">SENSOR-001</option></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="anomLookback">Lookback Window</label>
+                <select id="anomLookback">
+                  <option value="60">Last 1 Hour</option>
+                  <option value="1440" selected>Last 24 Hours</option>
+                  <option value="43200">Last 30 Days</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="anomZ">Z-Score Threshold</label>
+                <input id="anomZ" type="number" autocomplete="off" step="0.5" min="0.5" max="20" value="2.5" style="width:110px" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="anomRate">Min dT/dt (&deg;C/s)</label>
+                <input id="anomRate" type="number" autocomplete="off" step="0.5" min="0.1" max="50" value="1.5" style="width:110px" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card" id="zscoreCard">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Rolling 15-Minute Z-Score</div>
+                  <div class="card-subtitle"><code>RANGE BETWEEN '15m' PRECEDING ... EXCLUDE CURRENT ROW</code></div>
+                </div>
+                <span class="chip" id="zscoreCountChip">0 hits</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Timestamp (UTC)</th>
+                      <th>Temp</th>
+                      <th>Baseline Mean</th>
+                      <th>StdDev</th>
+                      <th>Z-Score</th>
+                    </tr>
+                  </thead>
+                  <tbody id="zscoreTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" id="spikesCard">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Thermal Kinematics (dT/dt)</div>
+                  <div class="card-subtitle"><code>LAG()</code> rate-of-change &amp; <code>LEAD()</code> single-point glitch filter</div>
+                </div>
+                <span class="chip" id="spikesCountChip">0 hits</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Timestamp (UTC)</th>
+                      <th>Prev &rarr; Curr &rarr; Next</th>
+                      <th>Rate (&deg;C/s)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="spikesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: SECURITY & DLQ FORENSICS -->
+        <section id="view-dlq" class="view-pane">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Dead-Letter Queue Quarantine &amp; Audit Trail</div>
+                <div class="card-subtitle">Malformed edge payloads (<code>logs/dlq.jsonl</code>) &amp; isolated poison stream entries (<code>logs/worker_dlq.jsonl</code>)</div>
+              </div>
+              <div class="controls">
+                <input id="dlqSearchInput" type="text" placeholder="Search tenant, error, or payload..." style="width:240px" />
+                <select id="dlqSourceFilter">
+                  <option value="">All Sources</option>
+                  <option value="EDGE_GATEWAY">EDGE_GATEWAY</option>
+                  <option value="STREAM_WORKER">STREAM_WORKER</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:520px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Source</th>
+                    <th>Tenant</th>
+                    <th>Error Type</th>
+                    <th>Raw Payload (Escaped)</th>
+                    <th>Validation Trace</th>
+                  </tr>
+                </thead>
+                <tbody id="dlqTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: REDIS INTERNALS & LAKEHOUSE -->
+        <section id="view-lakehouse" class="view-pane">
+          <div class="grid-2">
+            <div class="card" id="zscoreCard">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Redis Consumer Groups</div>
+                  <div class="card-subtitle">Live <code>XINFO GROUPS</code> state for stream workers</div>
+                </div>
+                <span class="chip" id="redisMemChip">Mem: 0B</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Group Name</th><th>Consumers</th><th>Pending PEL</th><th>Lag</th></tr>
+                  </thead>
+                  <tbody id="redisGroupsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Active Lua Token Buckets</div>
+                  <div class="card-subtitle">Server-clock atomic rate-limit state (<code>cerberus:ratelimit:*</code>)</div>
+                </div>
+                <span class="chip" id="bucketsCountChip">0 active</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Tenant ID</th><th>Token Capacity (Max 10)</th><th>TTL (ms)</th></tr>
+                  </thead>
+                  <tbody id="redisBucketsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card" id="zscoreCard">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">dbt Hourly Feature Mart</div>
+                  <div class="card-subtitle">Incremental model <code>analytics.mart_sensor_hourly_features</code></div>
+                </div>
+                <span class="chip" id="martsCountChip">0 rows</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Bucket Hour</th><th>Tenant</th><th>Device</th><th>Count</th><th>Mean Temp</th><th>Swing</th><th>Non-OK</th></tr>
+                  </thead>
+                  <tbody id="martsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Hive-Partitioned Zstd Parquet &amp; DVC</div>
+                  <div class="card-subtitle">PII-free snapshots tracked in <code>data/snapshots.dvc</code></div>
+                </div>
+                <span class="chip mono" id="dvcHashLabel">MD5: -</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Partition Path</th><th>Date</th><th>Tenant</th><th>Rows</th><th>Codec</th><th>Size</th></tr>
+                  </thead>
+                  <tbody id="parquetTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: OPERATIONS & GDPR ART. 17 -->
+        <section id="view-ops" class="view-pane">
+          <div class="grid-3">
+            <div class="card">
+              <div>
+                <div class="card-title">1. Telemetry Burst &amp; Spike Simulator</div>
+                <div class="card-subtitle">Tests Redis Stream &rarr; Worker binary COPY &rarr; TimescaleDB &rarr; SQL Window Anomaly pipeline live.</div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="simTenant">Tenant ID</label>
+                <input id="simTenant" type="text" value="Tenant_001" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="simDevice">Device ID</label>
+                <input id="simDevice" type="text" value="SENSOR-001" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="simCount">Packet Count (1-50)</label>
+                <input id="simCount" type="number" min="1" max="50" value="12" />
+              </div>
+              <label class="check-label"><input id="simSpike" type="checkbox" checked /> Inject sustained 59&deg;C thermal spike</label>
+              <label class="check-label"><input id="simAutoFlush" type="checkbox" checked /> Auto-flush worker batch to TimescaleDB</label>
+              <button id="simBurstBtn" class="btn btn-primary" type="button">Execute Pipeline Burst</button>
+              <pre id="simOutput" class="console-out">Ready.</pre>
+            </div>
+
+            <div class="card">
+              <div>
+                <div class="card-title">2. Rebuild dbt Marts &amp; Export DVC</div>
+                <div class="card-subtitle">Executes incremental <code>dbt run</code> and exports Hive-partitioned Zstd Parquet snapshots to DVC remote storage.</div>
+              </div>
+              <button id="refreshLakehouseBtn" class="btn btn-primary" type="button">Rebuild Marts &amp; Push DVC</button>
+              <pre id="lakehouseOutput" class="console-out">Ready.</pre>
+            </div>
+
+            <div class="card">
+              <div>
+                <div class="card-title">3. GDPR Article 17 Right-to-Erasure</div>
+                <div class="card-subtitle">Permanently purges tenant data across TimescaleDB, Redis Stream &amp; Limiter, DLQs, Parquet partitions, and DVC GC.</div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="gdprTenant">Target Tenant ID</label>
+                <input id="gdprTenant" type="text" placeholder="e.g. Tenant_GDPR_Test" />
+              </div>
+              <label class="check-label"><input id="gdprConfirm" type="checkbox" /> I confirm permanent irreversible erasure</label>
+              <button id="gdprPurgeBtn" class="btn btn-danger" type="button">Execute Article 17 Purge</button>
+              <pre id="gdprOutput" class="console-out">Ready.</pre>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtTs(iso) {
+      if (!iso) return "-";
+      return String(iso).replace("T", " ").slice(0, 19);
+    }
+
+    function fmtShortTime(iso) {
+      if (!iso) return "";
+      const s = String(iso);
+      const tIdx = s.indexOf("T");
+      return tIdx >= 0 ? s.slice(tIdx + 1, tIdx + 9) : s.slice(11, 19);
+    }
+
+    function showToast(message, kind = "info") {
+      const host = document.getElementById("toastHost");
+      if (!host) return;
+      while (host.children.length >= 2) {
+        host.removeChild(host.firstChild);
+      }
+      const el = document.createElement("div");
+      el.className = `toast ${kind}`;
+      el.textContent = message;
+      host.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3500);
+    }
+
+    const VIEW_META = {
+      "view-overview": {
+        title: "Overview & Live Telemetry Stream",
+        subtitle: "Real-time ingestion observability across mTLS Edge, Redis 7 Streams, TimescaleDB, and Lakehouse."
+      },
+      "view-anomalies": {
+        title: "SQL Window Anomaly Analytics",
+        subtitle: "Rolling 15-minute Z-Score (EXCLUDE CURRENT ROW) and LAG/LEAD thermal kinematics."
+      },
+      "view-dlq": {
+        title: "Security & Dead-Letter Queue Forensics",
+        subtitle: "Quarantined malformed edge payloads and isolated worker poison-pill entries."
+      },
+      "view-lakehouse": {
+        title: "Redis 7 Internals & Parquet Lakehouse",
+        subtitle: "Stream consumer groups, atomic token buckets, dbt hourly marts, and DVC Parquet snapshots."
+      },
+      "view-ops": {
+        title: "Live Operations & GDPR Article 17",
+        subtitle: "Interactive pipeline burst simulation, dbt/DVC sync, and right-to-erasure purge controls."
+      }
+    };
+
+    const state = {
+      overview: null,
+      recent: [],
+      dlqEntries: [],
+      ws: null,
+      activeFilters: { tenant_id: "", device_id: "" },
+      chartAnim: {
+        tMin: 18,
+        tMax: 38,
+        pMin: 1008,
+        pMax: 1018,
+        windowMs: 60000,
+        clockOffsetMs: 0,
+        rafId: null
+      }
+    };
+
+    // Theme management
+    function applyTheme(theme) {
+      const cleanTheme = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", cleanTheme);
+      localStorage.setItem("cerberus_theme", cleanTheme);
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) {
+        btn.textContent = cleanTheme === "light" ? "Dark Mode" : "Light Mode";
+      }
+      drawChart(state.recent);
+    }
+
+    const savedTheme = localStorage.getItem("cerberus_theme") || "dark";
+    applyTheme(savedTheme);
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    // Sidebar view navigation
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetView = btn.dataset.view;
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".view-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        const pane = document.getElementById(targetView);
+        if (pane) pane.classList.add("active");
+        const meta = VIEW_META[targetView];
+        if (meta) {
+          document.getElementById("viewTitle").textContent = meta.title;
+          document.getElementById("viewSubtitle").textContent = meta.subtitle;
+        }
+        if (targetView === "view-overview") {
+          setTimeout(() => drawChart(state.recent), 10);
+        } else if (targetView === "view-anomalies") {
+          loadAnomalies();
+        } else if (targetView === "view-dlq") {
+          loadDlq();
+        } else if (targetView === "view-lakehouse") {
+          loadLakehouse();
+        }
+      });
+    });
+
+    function syncSelect(id, options, emptyLabel, keepEmpty, preferredDefault = "") {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const sig = JSON.stringify({ options, emptyLabel, keepEmpty });
+      if (sel.dataset.sig === sig) return;
+      sel.dataset.sig = sig;
+      const prev = sel.value;
+      const items = keepEmpty ? [`<option value="">${escapeHtml(emptyLabel)}</option>`] : [];
+      for (const opt of options) {
+        items.push(`<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`);
+      }
+      sel.innerHTML = items.join("");
+      if (prev && (options.includes(prev) || (keepEmpty && prev === ""))) {
+        sel.value = prev;
+      } else if (preferredDefault && options.includes(preferredDefault)) {
+        sel.value = preferredDefault;
+      }
+    }
+
+    function renderOverview(ov) {
+      if (!ov) return;
+      state.overview = ov;
+      const tsdb = ov.timescaledb || {};
+      const red = ov.redis || {};
+      const dlq = ov.dlq || {};
+      const lh = ov.lakehouse || {};
+
+      document.getElementById("kpiTotalEvents").textContent = (tsdb.total_events ?? 0).toLocaleString();
+      document.getElementById("kpiTenantsSub").textContent = `${tsdb.total_tenants ?? 0} verified tenants`;
+      document.getElementById("kpiSensors15m").textContent = `${tsdb.active_sensors_15m ?? 0}`;
+      document.getElementById("kpiSensorsTotal").textContent = `${tsdb.total_devices ?? 0} total registered sensors`;
+      document.getElementById("kpiStreamLen").textContent = `${red.stream_length ?? 0}`;
+      document.getElementById("kpiRedisMem").textContent = `PEL: ${red.total_pel_pending ?? 0} • Mem: ${red.used_memory_human ?? "0B"}`;
+      document.getElementById("kpiAlertsDlq").textContent = `${(tsdb.alerts_count ?? 0) + (dlq.total_count ?? 0)}`;
+      document.getElementById("kpiDlqSplit").textContent = `DB Alerts: ${tsdb.alerts_count ?? 0} • DLQ: ${dlq.edge_count ?? 0}E / ${dlq.worker_count ?? 0}W`;
+
+      // Sidebar badges
+      document.getElementById("navBadgeDlq").textContent = String(dlq.total_count ?? 0);
+      document.getElementById("navBadgeLake").textContent = String(lh.parquet_files_count ?? 0);
+
+      // Pipeline nodes
+      document.getElementById("pipeLimiter").textContent = `${red.active_rate_limit_count ?? 0} active buckets`;
+      document.getElementById("pipeStream").textContent = `XLEN: ${red.stream_length ?? 0} (${red.used_memory_human ?? "0B"})`;
+      document.getElementById("pipeWorker").textContent = `PEL Lag: ${red.total_pel_pending ?? 0}`;
+      document.getElementById("pipeDb").textContent = `${(tsdb.total_events ?? 0).toLocaleString()} rows`;
+      document.getElementById("pipeLakehouse").textContent = `${lh.mart_rows_count ?? 0} marts • ${lh.parquet_files_count ?? 0} Parquet`;
+
+      // Dropdowns (only re-rendered when option list actually changes)
+      syncSelect("filterTenant", tsdb.tenants || [], "All Tenants", true);
+      const uniqueDevices = Array.from(new Set((tsdb.devices || []).map((d) => d.device_id)));
+      syncSelect("filterDevice", uniqueDevices, "All Devices", true);
+      syncSelect("anomTenant", tsdb.tenants || ["Tenant_001"], null, false, "Tenant_001");
+      syncSelect("anomDevice", uniqueDevices.length ? uniqueDevices : ["SENSOR-001"], null, false, "SENSOR-001");
+
+      // Redis internals tables
+      document.getElementById("redisMemChip").textContent = `Mem: ${red.used_memory_human ?? "0B"} / ${red.maxmemory_human ?? "256M"}`;
+      document.getElementById("bucketsCountChip").textContent = `${red.active_rate_limit_count ?? 0} active`;
+
+      const grpBody = document.getElementById("redisGroupsBody");
+      const groups = red.consumer_groups || [];
+      grpBody.innerHTML = groups.length
+        ? groups.map((g) => `<tr><td class="mono">${escapeHtml(g.name)}</td><td class="mono">${g.consumers}</td><td class="mono">${g.pending}</td><td class="mono">${g.lag}</td></tr>`).join("")
+        : `<tr><td colspan="4" style="color:var(--text-muted)">No consumer group active yet</td></tr>`;
+
+      const bktBody = document.getElementById("redisBucketsBody");
+      const buckets = red.active_rate_limit_buckets || [];
+      bktBody.innerHTML = buckets.length
+        ? buckets.map((b) => {
+            const pct = Math.max(0, Math.min(100, (Number(b.tokens_remaining) / 10) * 100));
+            return `<tr>
+              <td class="mono">${escapeHtml(b.tenant_id)}</td>
+              <td class="mono"><span class="progress-track"><span class="progress-fill" style="width:${pct}%"></span></span>${Number(b.tokens_remaining).toFixed(2)} / 10</td>
+              <td class="mono">${b.pttl_ms}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="3" style="color:var(--text-muted)">No active rate-limit keys in Redis</td></tr>`;
+    }
+
+    function renderTelemetry(records) {
+      state.recent = records || [];
+      const tableSlice = state.recent.slice(0, 30);
+      document.getElementById("recentCountChip").textContent = `${state.recent.length} buffered / top ${tableSlice.length} shown`;
+      const tbody = document.getElementById("telemetryTableBody");
+      if (!tableSlice.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--text-muted)">No telemetry records found</td></tr>`;
+      } else {
+        tbody.innerHTML = tableSlice.map((r) => {
+          const metaPairs = Object.entries(r.metadata || {})
+            .map(([k, v]) => `<span class="chip">${escapeHtml(k)}=${escapeHtml(v)}</span>`)
+            .join(" ");
+          const safeStatus = ["OK", "WARNING", "CRITICAL"].includes(r.status) ? r.status : "OK";
+          return `<tr>
+            <td class="mono">${escapeHtml(fmtTs(r.timestamp))}</td>
+            <td class="mono">${escapeHtml(r.tenant_id)}</td>
+            <td class="mono">${escapeHtml(r.device_id)}</td>
+            <td class="mono" style="font-weight:600;color:${r.temperature >= 35 ? "var(--crit)" : "var(--text-primary)"}">${Number(r.temperature).toFixed(2)}</td>
+            <td class="mono">${Number(r.pressure).toFixed(2)}</td>
+            <td><span class="pill pill-${safeStatus}">${escapeHtml(r.status)}</span></td>
+            <td class="mono">${escapeHtml(r.client_ip)}</td>
+            <td>${metaPairs || '<span style="color:var(--text-muted)">&mdash;</span>'}</td>
+          </tr>`;
+        }).join("");
+      }
+      drawChart(state.recent);
+    }
+
+    function strokeSmoothCurve(ctx, points) {
+      if (points.length < 2) return;
+      ctx.moveTo(points[0].x, points[0].y);
+      if (points.length === 2) {
+        ctx.lineTo(points[1].x, points[1].y);
+        return;
+      }
+      for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[Math.max(0, i - 1)];
+        const p1 = points[i];
+        const p2 = points[i + 1];
+        const p3 = points[Math.min(points.length - 1, i + 2)];
+        const tension = 0.25;
+        const cp1x = p1.x + (p2.x - p0.x) * tension;
+        const cp1y = p1.y + (p2.y - p0.y) * tension;
+        const cp2x = p2.x - (p3.x - p1.x) * tension;
+        const cp2y = p2.y - (p3.y - p1.y) * tension;
+        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+      }
+    }
+
+    function drawChart(records) {
+      const canvas = document.getElementById("telemetryChart");
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const targetW = Math.floor(rect.width * dpr);
+      const targetH = Math.floor(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const css = getComputedStyle(document.documentElement);
+      const cTemp = css.getPropertyValue("--chart-temp").trim() || "#38bdf8";
+      const cTempFill = css.getPropertyValue("--chart-temp-fill").trim() || "rgba(56,189,248,0.16)";
+      const cPress = css.getPropertyValue("--chart-press").trim() || "#a78bfa";
+      const cGrid = css.getPropertyValue("--chart-grid").trim() || "rgba(148,163,184,0.12)";
+      const cMuted = css.getPropertyValue("--text-muted").trim() || "#6e809a";
+      const cCrit = css.getPropertyValue("--crit").trim() || "#ef4444";
+      const cWarn = css.getPropertyValue("--warn").trim() || "#f59e0b";
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const allPts = [...(records || [])]
+        .map((r) => ({ ...r, ms: Date.parse(r.timestamp) }))
+        .filter((r) => Number.isFinite(r.ms))
+        .sort((a, b) => a.ms - b.ms);
+
+      if (allPts.length < 2) {
+        ctx.fillStyle = cMuted;
+        ctx.font = "12px sans-serif";
+        ctx.fillText("Waiting for at least 2 telemetry points to render dual-axis chart...", 18, H / 2);
+        return;
+      }
+
+      const padL = 48, padR = 58, padT = 16, padB = 26;
+      const pw = W - padL - padR;
+      const ph = H - padT - padB;
+
+      // Determine whether live streaming is active (latest point within 30s of server clock)
+      const nowServer = Date.now() + state.chartAnim.clockOffsetMs;
+      const latestMs = allPts[allPts.length - 1].ms;
+      const isLiveStreaming = (nowServer - latestMs) < 30000;
+
+      const windowMs = state.chartAnim.windowMs || 60000;
+      const renderDelayMs = 1200; // tiny buffer so incoming points glide smoothly from right edge
+      const winEnd = nowServer - renderDelayMs;
+      const winStart = winEnd - windowMs;
+
+      const pts = isLiveStreaming
+        ? allPts.filter((p) => p.ms >= winStart - 5000 && p.ms <= winEnd + 2000)
+        : allPts;
+
+      if (pts.length < 2) {
+        // Fallback to allPts smoothly until window fills
+        pts.splice(0, pts.length, ...allPts);
+      }
+
+      const temps = pts.map((p) => Number(p.temperature));
+      const press = pts.map((p) => Number(p.pressure));
+      const targetTMin = Math.min(18, ...temps) - 2;
+      const targetTMax = Math.max(38, ...temps) + 3;
+      const targetPMin = Math.min(1009, ...press) - 1.5;
+      const targetPMax = Math.max(1017, ...press) + 1.5;
+
+      // Smoothly lerp Y-axis bounds to eliminate vertical snap/jitter
+      const lerp = (curr, target, alpha) => curr + (target - curr) * alpha;
+      state.chartAnim.tMin = lerp(state.chartAnim.tMin, targetTMin, 0.08);
+      state.chartAnim.tMax = lerp(state.chartAnim.tMax, targetTMax, 0.08);
+      state.chartAnim.pMin = lerp(state.chartAnim.pMin, targetPMin, 0.08);
+      state.chartAnim.pMax = lerp(state.chartAnim.pMax, targetPMax, 0.08);
+
+      const tMin = state.chartAnim.tMin;
+      const tMax = state.chartAnim.tMax;
+      const pMin = state.chartAnim.pMin;
+      const pMax = state.chartAnim.pMax;
+
+      const xFor = isLiveStreaming
+        ? (p) => padL + ((p.ms - winStart) / windowMs) * pw
+        : (p, i) => padL + (i / (pts.length - 1)) * pw;
+
+      const yTemp = (v) => padT + ph - ((v - tMin) / Math.max(1, tMax - tMin)) * ph;
+      const yPress = (v) => padT + ph - ((v - pMin) / Math.max(1, pMax - pMin)) * ph;
+
+      // Grid & left Y labels
+      ctx.strokeStyle = cGrid;
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const gy = padT + (g / 4) * ph;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(padL + pw, gy);
+        ctx.stroke();
+
+        const tLbl = (tMax - (g / 4) * (tMax - tMin)).toFixed(0);
+        ctx.fillStyle = cMuted;
+        ctx.font = "11px monospace";
+        ctx.fillText(`${tLbl}°C`, 6, gy + 4);
+      }
+
+      // X-axis continuous time ticks (5 evenly spaced UTC ticks)
+      ctx.fillStyle = cMuted;
+      ctx.font = "10px monospace";
+      if (isLiveStreaming) {
+        [0, 0.25, 0.5, 0.75, 1].forEach((frac, pos) => {
+          const tickIso = new Date(winStart + frac * windowMs).toISOString();
+          const lbl = pos === 4 ? `${fmtShortTime(tickIso)} UTC` : fmtShortTime(tickIso);
+          const xPos = pos === 4 ? padL + pw - 74 : (pos === 0 ? padL : padL + pw * frac - 24);
+          ctx.fillText(lbl, xPos, H - 6);
+        });
+      } else {
+        [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach((idx, pos) => {
+          const lbl = fmtShortTime(pts[idx].timestamp);
+          const xPos = pos === 2 ? Math.max(padL, padL + pw - 48) : (pos === 1 ? padL + pw * 0.5 - 24 : padL);
+          ctx.fillText(lbl, xPos, H - 6);
+        });
+      }
+
+      // Right Y labels (pressure)
+      ctx.fillStyle = cPress;
+      ctx.font = "10px monospace";
+      ctx.fillText(`${pMax.toFixed(0)} hPa`, padL + pw + 6, padT + 8);
+      ctx.fillText(`${pMin.toFixed(0)} hPa`, padL + pw + 6, padT + ph);
+
+      // Clip plotting area cleanly so curves glide smoothly in/out at left & right edges
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT - 4, pw, ph + 8);
+      ctx.clip();
+
+      // 35°C threshold line
+      const yCrit = yTemp(35);
+      if (yCrit >= padT && yCrit <= padT + ph) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = cCrit;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(padL, yCrit);
+        ctx.lineTo(padL + pw, yCrit);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const tempCoords = pts.map((p, i) => ({ x: xFor(p, i), y: yTemp(Number(p.temperature)), raw: p }));
+      const pressCoords = pts.map((p, i) => ({ x: xFor(p, i), y: yPress(Number(p.pressure)), raw: p }));
+
+      // Pressure smooth dashed Bezier curve
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = cPress;
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      strokeSmoothCurve(ctx, pressCoords);
+      ctx.stroke();
+      ctx.restore();
+
+      // Temperature smooth area fill
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+      grad.addColorStop(0, cTempFill);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      strokeSmoothCurve(ctx, tempCoords);
+      ctx.lineTo(tempCoords[tempCoords.length - 1].x, padT + ph);
+      ctx.lineTo(tempCoords[0].x, padT + ph);
+      ctx.closePath();
+      ctx.fill();
+
+      // Temperature smooth main Bezier stroke
+      ctx.strokeStyle = cTemp;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      strokeSmoothCurve(ctx, tempCoords);
+      ctx.stroke();
+
+      // Highlight critical/warning dots
+      tempCoords.forEach((pt) => {
+        if (pt.raw.status !== "OK" || Number(pt.raw.temperature) >= 35) {
+          ctx.fillStyle = pt.raw.status === "CRITICAL" ? cCrit : cWarn;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Live pulsing indicator on leading edge point
+      const lastPt = tempCoords[tempCoords.length - 1];
+      if (isLiveStreaming && lastPt) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+        ctx.save();
+        ctx.fillStyle = cTemp;
+        ctx.globalAlpha = 0.25 + 0.25 * pulse;
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, 6 + 3 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function startChartLoop() {
+      if (state.chartAnim.rafId !== null) return;
+      const frame = () => {
+        const overviewPane = document.getElementById("view-overview");
+        if (overviewPane && overviewPane.classList.contains("active") && state.recent.length >= 2) {
+          drawChart(state.recent);
+        }
+        state.chartAnim.rafId = requestAnimationFrame(frame);
+      };
+      state.chartAnim.rafId = requestAnimationFrame(frame);
+    }
+
+    async function loadRecentFiltered() {
+      const t = document.getElementById("filterTenant").value;
+      const d = document.getElementById("filterDevice").value;
+      state.activeFilters = { tenant_id: t, device_id: d };
+      document.getElementById("chartScopeTag").textContent = `${t || "All Tenants"} / ${d || "All Devices"}`;
+      const params = new URLSearchParams({ limit: "250" });
+      if (t) params.set("tenant_id", t);
+      if (d) params.set("device_id", d);
+      const res = await fetch(`/api/telemetry/recent?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        renderTelemetry(data.records || []);
+      }
+    }
+
+    async function loadAnomalies(triggerFlash = false) {
+      const tenant = document.getElementById("anomTenant").value || "Tenant_001";
+      const device = document.getElementById("anomDevice").value || "SENSOR-001";
+      const lookback = document.getElementById("anomLookback").value || "1440";
+      const z = document.getElementById("anomZ").value || "3.0";
+      const rate = document.getElementById("anomRate").value || "2.0";
+
+      const runBtn = document.getElementById("runAnomaliesBtn");
+      const latChip = document.getElementById("anomLatencyChip");
+      if (triggerFlash && runBtn) {
+        runBtn.disabled = true;
+        runBtn.textContent = "Running SQL...";
+      }
+
+      const t0 = performance.now();
+      const params = new URLSearchParams({
+        tenant_id: tenant,
+        device_id: device,
+        lookback_minutes: lookback,
+        z_threshold: z,
+        min_rate_c_per_sec: rate
+      });
+      try {
+        const res = await fetch(`/api/anomalies?${params.toString()}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
+
+        const zRows = data.zscore_anomalies || [];
+        const sRows = data.thermal_spikes || [];
+        document.getElementById("navBadgeAnom").textContent = String(zRows.length + sRows.length);
+        document.getElementById("zscoreCountChip").textContent = `${zRows.length} hits`;
+        document.getElementById("spikesCountChip").textContent = `${sRows.length} hits`;
+        if (latChip) {
+          latChip.textContent = `${device} • ${elapsedMs} ms • ${zRows.length} Z-Score / ${sRows.length} Spikes`;
+        }
+
+        const zBody = document.getElementById("zscoreTableBody");
+        zBody.innerHTML = zRows.length
+          ? zRows.map((r) => `<tr>
+              <td class="mono">${escapeHtml(fmtTs(r.timestamp))}</td>
+              <td class="mono" style="color:var(--crit);font-weight:600">${Number(r.temperature).toFixed(2)}&deg;C</td>
+              <td class="mono">${Number(r.rolling_mean).toFixed(2)}&deg;C</td>
+              <td class="mono">${Number(r.rolling_stddev).toFixed(3)}</td>
+              <td><span class="pill pill-CRITICAL">${Number(r.z_score).toFixed(2)}</span></td>
+            </tr>`).join("")
+          : `<tr><td colspan="5" style="color:var(--text-muted)">No rolling Z-score anomalies detected in selected window</td></tr>`;
+
+        const sBody = document.getElementById("spikesTableBody");
+        sBody.innerHTML = sRows.length
+          ? sRows.map((r) => `<tr>
+              <td class="mono">${escapeHtml(fmtTs(r.timestamp))}</td>
+              <td class="mono">${Number(r.prev_temp).toFixed(1)} &rarr; <strong style="color:var(--crit)">${Number(r.temperature).toFixed(1)}</strong> &rarr; ${Number(r.next_temp).toFixed(1)}</td>
+              <td><span class="pill pill-WARNING">${Number(r.rate_c_per_sec).toFixed(2)} &deg;C/s</span></td>
+            </tr>`).join("")
+          : `<tr><td colspan="3" style="color:var(--text-muted)">No sustained thermal spikes detected</td></tr>`;
+
+        if (triggerFlash) {
+          ["zscoreCard", "spikesCard"].forEach((cid) => {
+            const c = document.getElementById(cid);
+            if (!c) return;
+            c.classList.remove("flash");
+            void c.offsetWidth;
+            c.classList.add("flash");
+          });
+        }
+      } finally {
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.textContent = "Run Window SQL";
+        }
+      }
+    }
+
+    function renderDlqTable() {
+      const search = (document.getElementById("dlqSearchInput").value || "").toLowerCase().trim();
+      const sourceFilter = document.getElementById("dlqSourceFilter").value;
+      const filtered = state.dlqEntries.filter((e) => {
+        if (sourceFilter && e.source !== sourceFilter) return false;
+        if (!search) return true;
+        const hay = `${e.tenant_id || ""} ${e.error_type || ""} ${e.raw_payload || ""} ${e.error_details || ""}`.toLowerCase();
+        return hay.includes(search);
+      });
+      const tbody = document.getElementById("dlqTableBody");
+      tbody.innerHTML = filtered.length
+        ? filtered.map((e) => {
+            const isWorker = e.source === "STREAM_WORKER";
+            return `<tr>
+              <td class="mono">${escapeHtml(fmtTs(e.timestamp))}</td>
+              <td><span class="pill ${isWorker ? "pill-WARNING" : "pill-INFO"}">${escapeHtml(e.source)}</span></td>
+              <td class="mono">${escapeHtml(e.tenant_id)}</td>
+              <td class="mono" style="color:var(--crit)">${escapeHtml(e.error_type)}</td>
+              <td><code class="payload-box">${escapeHtml(e.raw_payload)}</code></td>
+              <td class="wrap-cell mono" style="font-size:0.74rem;color:var(--text-secondary)">${escapeHtml(e.error_details)}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="6" style="color:var(--text-muted)">No matching DLQ entries</td></tr>`;
+    }
+
+    async function loadDlq() {
+      const res = await fetch("/api/dlq?limit=50");
+      if (!res.ok) return;
+      const data = await res.json();
+      state.dlqEntries = data.entries || [];
+      renderDlqTable();
+    }
+
+    async function loadLakehouse() {
+      const res = await fetch("/api/lakehouse");
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const marts = data.marts || [];
+      document.getElementById("martsCountChip").textContent = `${marts.length} rows`;
+      const mBody = document.getElementById("martsTableBody");
+      mBody.innerHTML = marts.length
+        ? marts.map((m) => `<tr>
+            <td class="mono">${escapeHtml(fmtTs(m.bucket_hour))}</td>
+            <td class="mono">${escapeHtml(m.tenant_id)}</td>
+            <td class="mono">${escapeHtml(m.device_id)}</td>
+            <td class="mono">${m.reading_count}</td>
+            <td class="mono">${Number(m.temp_mean).toFixed(2)}&deg;C</td>
+            <td class="mono">${Number(m.temp_swing).toFixed(2)}&deg;C</td>
+            <td class="mono" style="color:${m.non_ok_count > 0 ? "var(--crit)" : "var(--ok)"}">${m.non_ok_count}</td>
+          </tr>`).join("")
+        : `<tr><td colspan="7" style="color:var(--text-muted)">No dbt mart rows yet &mdash; rebuild marts in Operations</td></tr>`;
+
+      const dvcMd5 = data.dvc && data.dvc.md5 ? data.dvc.md5 : "-";
+      document.getElementById("dvcHashLabel").textContent = `MD5: ${dvcMd5}`;
+
+      const pFiles = data.parquet_files || [];
+      const pBody = document.getElementById("parquetTableBody");
+      pBody.innerHTML = pFiles.length
+        ? pFiles.map((f) => `<tr>
+            <td class="mono">${escapeHtml(f.path)}</td>
+            <td class="mono">${escapeHtml(f.partition_date)}</td>
+            <td class="mono">${escapeHtml(f.tenant_id)}</td>
+            <td class="mono">${f.num_rows}</td>
+            <td><span class="chip">${escapeHtml(f.compression)}</span></td>
+            <td class="mono">${(f.size_bytes / 1024).toFixed(2)} KB</td>
+          </tr>`).join("")
+        : `<tr><td colspan="6" style="color:var(--text-muted)">No Parquet partitions exported yet</td></tr>`;
+    }
+
+    async function refreshAll() {
+      const resOv = await fetch("/api/overview");
+      if (resOv.ok) renderOverview(await resOv.json());
+      await Promise.all([loadRecentFiltered(), loadAnomalies(), loadDlq(), loadLakehouse()]);
+    }
+
+    async function runBurstAction(params) {
+      const res = await fetch("/api/actions/simulate-burst", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("anomTenant").value = params.tenant_id;
+        document.getElementById("anomDevice").value = params.device_id;
+        await refreshAll();
+      }
+      return { ok: res.ok, data };
+    }
+
+    function connectWebSocket() {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws/live`);
+      state.ws = ws;
+
+      ws.onopen = () => {
+        const badge = document.getElementById("wsBadge");
+        badge.classList.remove("offline");
+        document.getElementById("wsText").textContent = "Live • 60fps";
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "tick") {
+            if (msg.overview && msg.overview.generated_at) {
+              const serverMs = Date.parse(msg.overview.generated_at);
+              if (Number.isFinite(serverMs)) {
+                state.chartAnim.clockOffsetMs = serverMs - Date.now();
+              }
+            }
+            renderOverview(msg.overview);
+            if (!state.activeFilters.tenant_id && !state.activeFilters.device_id) {
+              const incoming = msg.recent || [];
+              if (state.chartAnim.windowMs > 60000 && state.recent.length > incoming.length) {
+                const seen = new Set(incoming.map((r) => r.stream_msg_id || r.timestamp));
+                const merged = incoming.concat(
+                  state.recent.filter((r) => !seen.has(r.stream_msg_id || r.timestamp))
+                ).slice(0, 900);
+                renderTelemetry(merged);
+              } else {
+                renderTelemetry(incoming);
+              }
+            }
+          }
+        } catch (err) {
+          console.error("WS parse error:", err);
+        }
+      };
+
+      ws.onclose = () => {
+        const badge = document.getElementById("wsBadge");
+        badge.classList.add("offline");
+        document.getElementById("wsText").textContent = "Reconnecting...";
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    // Bindings
+    document.getElementById("refreshAllBtn").addEventListener("click", async () => {
+      await refreshAll();
+      showToast("Telemetry, Redis & Lakehouse refreshed.", "ok");
+    });
+
+    document.getElementById("chartWindowSelect").addEventListener("change", async (e) => {
+      state.chartAnim.windowMs = Number(e.target.value || 60000);
+      const neededLimit = state.chartAnim.windowMs >= 180000 ? "600" : "250";
+      const params = new URLSearchParams({ limit: neededLimit });
+      if (state.activeFilters.tenant_id) params.set("tenant_id", state.activeFilters.tenant_id);
+      if (state.activeFilters.device_id) params.set("device_id", state.activeFilters.device_id);
+      const res = await fetch(`/api/telemetry/recent?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        renderTelemetry(data.records || []);
+      }
+    });
+
+    document.getElementById("applyFilterBtn").addEventListener("click", loadRecentFiltered);
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      document.getElementById("filterTenant").value = "";
+      document.getElementById("filterDevice").value = "";
+      loadRecentFiltered();
+    });
+
+    document.getElementById("runAnomaliesBtn").addEventListener("click", async () => {
+      await loadAnomalies(true);
+      showToast("TimescaleDB Window SQL executed.", "ok");
+    });
+
+    ["anomTenant", "anomDevice", "anomLookback"].forEach((selId) => {
+      document.getElementById(selId).addEventListener("change", () => loadAnomalies(true));
+    });
+
+    // Prevent accidental scroll-wheel changes on numeric thresholds
+    document.querySelectorAll('input[type="number"]').forEach((inp) => {
+      inp.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+    });
+
+    document.getElementById("dlqSearchInput").addEventListener("input", renderDlqTable);
+    document.getElementById("dlqSourceFilter").addEventListener("change", renderDlqTable);
+
+    document.getElementById("quickSimBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("quickSimBtn");
+      btn.disabled = true;
+      try {
+        const { ok, data } = await runBurstAction({
+          tenant_id: "Tenant_001",
+          device_id: "SENSOR-001",
+          count: 12,
+          inject_spike: true,
+          auto_flush_worker: true
+        });
+        showToast(
+          ok
+            ? `Flushed ${data.flushed_count} events + 59°C spike to TimescaleDB.`
+            : `Simulation error: ${JSON.stringify(data)}`,
+          ok ? "ok" : "err"
+        );
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("simBurstBtn").addEventListener("click", async () => {
+      const out = document.getElementById("simOutput");
+      const btn = document.getElementById("simBurstBtn");
+      btn.disabled = true;
+      out.textContent = "Publishing burst to Redis Stream & flushing worker...";
+      try {
+        const payload = {
+          tenant_id: document.getElementById("simTenant").value.trim() || "Tenant_001",
+          device_id: document.getElementById("simDevice").value.trim() || "SENSOR-001",
+          count: Number(document.getElementById("simCount").value || 12),
+          inject_spike: document.getElementById("simSpike").checked,
+          auto_flush_worker: document.getElementById("simAutoFlush").checked
+        };
+        const { ok, data } = await runBurstAction(payload);
+        out.textContent = JSON.stringify(data, null, 2);
+        showToast(ok ? "Pipeline burst executed." : "Pipeline burst failed.", ok ? "ok" : "err");
+      } catch (err) {
+        out.textContent = `Error: ${err}`;
+        showToast("Pipeline burst failed.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("refreshLakehouseBtn").addEventListener("click", async () => {
+      const out = document.getElementById("lakehouseOutput");
+      const btn = document.getElementById("refreshLakehouseBtn");
+      btn.disabled = true;
+      out.textContent = "Running dbt run & DVC Zstd Parquet export...";
+      try {
+        const res = await fetch("/api/actions/refresh-lakehouse", { method: "POST" });
+        const data = await res.json();
+        out.textContent = res.ok ? `${data.dbt_output}\n\n${data.dvc_output}` : JSON.stringify(data, null, 2);
+        await refreshAll();
+        showToast(res.ok ? "dbt Marts & DVC Parquet updated." : "Lakehouse refresh failed.", res.ok ? "ok" : "err");
+      } catch (err) {
+        out.textContent = `Error: ${err}`;
+        showToast("Lakehouse refresh failed.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("gdprPurgeBtn").addEventListener("click", async () => {
+      const out = document.getElementById("gdprOutput");
+      const tenant = document.getElementById("gdprTenant").value.trim();
+      const confirmed = document.getElementById("gdprConfirm").checked;
+      if (!tenant) {
+        out.textContent = "Please specify a valid tenant_id.";
+        return;
+      }
+      if (!confirmed) {
+        out.textContent = "Please check the confirmation box first.";
+        return;
+      }
+      const btn = document.getElementById("gdprPurgeBtn");
+      btn.disabled = true;
+      out.textContent = `Executing GDPR Article 17 purge for ${tenant}...`;
+      try {
+        const res = await fetch("/api/gdpr/purge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tenant_id: tenant })
+        });
+        const data = await res.json();
+        out.textContent = res.ok ? data.output : JSON.stringify(data, null, 2);
+        await refreshAll();
+        showToast(res.ok ? `GDPR purge completed for ${tenant}.` : "GDPR purge failed.", res.ok ? "ok" : "err");
+      } catch (err) {
+        out.textContent = `Error: ${err}`;
+        showToast("GDPR purge failed.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    window.addEventListener("resize", () => drawChart(state.recent));
+
+    // Force clean default anomaly thresholds (overrides Firefox form-state restore on reload)
+    document.getElementById("anomZ").value = "2.5";
+    document.getElementById("anomRate").value = "1.5";
+
+    // Boot
+    refreshAll();
+    connectWebSocket();
+    startChartLoop();
+  </script>
+</body>
+</html>

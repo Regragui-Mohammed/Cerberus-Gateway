@@ -15,6 +15,7 @@ Usage:
 import argparse
 import itertools
 import json
+import math
 import random
 import socket
 import ssl
@@ -63,9 +64,12 @@ def run_normal_simulation(count: int = 0, delay: float = 0.8) -> None:
     try:
         for i in counter:
             dev = random.choice(devices)
-            temp = round(random.uniform(21.0, 28.5) + (6.0 if random.random() < 0.1 else 0), 2)
-            pressure = round(random.uniform(1011.0, 1016.0), 2)
-            status = "WARNING" if temp > 32.0 else "OK"
+            # Smooth thermodynamic wave + gentle sensor noise + periodic realistic thermal rise
+            wave = 24.5 + 3.2 * math.sin(i * 0.22) + 1.1 * math.cos(i * 0.09)
+            spike = 8.5 * math.exp(-((i % 28) - 20) ** 2 / 4.5)
+            temp = round(wave + spike + random.uniform(-0.25, 0.25), 2)
+            pressure = round(1013.2 + 1.8 * math.sin(i * 0.14) + random.uniform(-0.15, 0.15), 2)
+            status = "CRITICAL" if temp >= 35.0 else ("WARNING" if temp >= 31.5 else "OK")
 
             payload = {
                 "device_id": dev,
